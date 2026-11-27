@@ -13,5 +13,5 @@ export function saveTeacherToken(token: string): void {
 }
 
 export function teacherHeaders(token: string): Record<string, string> {
-  return { Authorization: `Bearer ${token}` };
+  return { 'X-Inquiry-Teacher-Token': token };
 }

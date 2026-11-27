@@ -18,6 +18,8 @@ import type {
 } from '@/lib/inquiry/domain/types';
 import type { InquiryStudyAction } from '@/lib/inquiry/actions';
 
+import { redirectToJoinIfUnauthorized } from './classroom-identity';
+
 export interface StudySnapshot {
   studyId: string;
   revision: number;
@@ -56,6 +58,10 @@ export function useInquiryStudy(studyId: string) {
       if (response.status === 404) {
         setError('没有找到这次探究。');
         return;
+      }
+      if (response.status === 401) {
+        const body = (await response.json().catch(() => null)) as unknown;
+        if (redirectToJoinIfUnauthorized(401, body)) return;
       }
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const body = (await response.json()) as StudySnapshot;
@@ -114,6 +120,7 @@ export function useInquiryStudy(studyId: string) {
           setNotice('这次探究在别处有了新的进展，已为你刷新。请再试一次。');
           return;
         }
+        if (response.status === 401 && redirectToJoinIfUnauthorized(401, body)) return;
         if (!response.ok) {
           const message = typeof body.error === 'string' ? body.error : '这一步没有完成。';
           setNotice(message);
@@ -159,6 +166,8 @@ export function useInquiryStudy(studyId: string) {
           if (response.status === 409) {
             mergeFromResponse(body as never);
             setNotice('这次探究在别处有了新的进展，已为你刷新。请再发一次。');
+          } else if (response.status === 401 && redirectToJoinIfUnauthorized(401, body)) {
+            return;
           } else {
             setNotice(typeof body.error === 'string' ? body.error : '导师暂时没有回应。');
           }

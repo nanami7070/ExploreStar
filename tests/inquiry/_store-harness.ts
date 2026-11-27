@@ -1,7 +1,8 @@
-/** A fresh PGlite database with the inquiry schema and seeds, for store tests. */
+/** A fresh PGlite database with the inquiry and classroom schemas and seeds, for store tests. */
 import { PGlite } from '@electric-sql/pglite';
 
 import type { InquiryDb } from '@/lib/inquiry/server/db';
+import { ensureClassroomReady } from '@/lib/inquiry/server/classroom/db';
 import { ensureInquiryReady } from '@/lib/inquiry/server/store';
 
 export interface StoreHarness {
@@ -34,5 +35,7 @@ export async function createStoreHarness(): Promise<StoreHarness> {
   await pglite.waitReady;
   const db = pgliteInquiryDb(pglite);
   await ensureInquiryReady(db);
+  // The teacher listing joins the classroom tables (P5-A-1).
+  await ensureClassroomReady(db);
   return { pglite, db, close: () => pglite.close() };
 }

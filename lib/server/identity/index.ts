@@ -33,4 +33,5 @@ export type { OwnerAuthenticationOptions } from './registry';
 export { configureOwnerAuthentication, isPersonalInstallationOwner } from './registry';
 export { sharedTeamAuthMethod } from './shared-team';
 export { singleUserAuthMethod } from './single-user';
+export { classroomSessionMethod } from './classroom/auth-method';
 export { principalFromStoredOwner } from './stored-owner';

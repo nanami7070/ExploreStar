@@ -212,6 +212,31 @@ export async function loadInquiryStudy(
 }
 
 /**
+ * The owner's own studies, newest first — the server-side "我的探究" index.
+ * A classroom student switching devices finds their studies through this even
+ * when the browser's localStorage index is empty (P5-A-1).
+ */
+export async function listInquiryStudiesForOwner(
+  db: InquiryQueryable,
+  ownerId: string,
+  limit = 20,
+): Promise<InquiryStudy[]> {
+  const result = await db.query(
+    `SELECT id, task_id, owner_id, learner_key, state, status, revision
+     FROM inquiry_studies WHERE owner_id = $1
+     ORDER BY updated_at DESC, id DESC
+     LIMIT $2`,
+    [ownerId, Math.max(1, Math.min(100, limit))],
+  );
+  const studies: InquiryStudy[] = [];
+  for (const row of result.rows) {
+    const study = await rowToStudy(db, row as unknown as StudyRow);
+    if (study) studies.push(study);
+  }
+  return studies;
+}
+
+/**
  * Teacher read access by id. The caller must already have passed the teacher
  * token check; this function deliberately has no owner filter.
  */

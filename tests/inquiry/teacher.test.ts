@@ -31,23 +31,25 @@ function requestWith(headers: Record<string, string> = {}): Request {
 describe('teacher access', () => {
   it('requires the configured token in constant-time-safe form', () => {
     expect(teacherAccessConfigured()).toBe(true);
-    expect(isTeacherRequestAuthorized(requestWith({ Authorization: 'Bearer secret-teacher-token' }))).toBe(true);
     expect(isTeacherRequestAuthorized(requestWith({ 'x-inquiry-teacher-token': 'secret-teacher-token' }))).toBe(true);
-    expect(isTeacherRequestAuthorized(requestWith({ Authorization: 'Bearer wrong' }))).toBe(false);
+    expect(isTeacherRequestAuthorized(requestWith({ 'x-inquiry-teacher-token': 'wrong' }))).toBe(false);
     expect(isTeacherRequestAuthorized(requestWith())).toBe(false);
+    // Authorization is reserved for the owner-identity seam; a bearer token
+    // must not authenticate the teacher surface.
+    expect(isTeacherRequestAuthorized(requestWith({ Authorization: 'Bearer secret-teacher-token' }))).toBe(false);
   });
 
   it('is disabled entirely when no token is configured', () => {
     vi.stubEnv('INQUIRY_TEACHER_TOKEN', '');
     expect(teacherAccessConfigured()).toBe(false);
-    const guard = teacherGuard(requestWith({ Authorization: 'Bearer anything' }));
+    const guard = teacherGuard(requestWith({ 'x-inquiry-teacher-token': 'anything' }));
     expect(guard?.status).toBe(404);
   });
 
   it('rejects an unauthorized request with 401', () => {
-    const guard = teacherGuard(requestWith({ Authorization: 'Bearer wrong' }));
+    const guard = teacherGuard(requestWith({ 'x-inquiry-teacher-token': 'wrong' }));
     expect(guard?.status).toBe(401);
-    expect(teacherGuard(requestWith({ Authorization: 'Bearer secret-teacher-token' }))).toBeNull();
+    expect(teacherGuard(requestWith({ 'x-inquiry-teacher-token': 'secret-teacher-token' }))).toBeNull();
   });
 
   it('lists studies with the anonymous learner key only', async () => {

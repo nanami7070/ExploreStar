@@ -30,6 +30,10 @@ export interface TeacherStudySummary {
   updatedAt?: string;
   reportRevision?: number;
   reportStatus?: string;
+  /** Set when the study belongs to a classroom learner (P5-A-1). */
+  classroomId?: string;
+  classroomName?: string;
+  studentNumber?: number;
 }
 
 export interface TeacherTaskSummary {
@@ -59,9 +63,11 @@ export function isTeacherRequestAuthorized(
 ): boolean {
   const expected = env[TEACHER_TOKEN_ENV]?.trim();
   if (!expected) return false;
-  const header = req.headers.get('authorization') ?? '';
-  const bearer = header.toLowerCase().startsWith('bearer ') ? header.slice(7).trim() : '';
-  const provided = bearer || (req.headers.get('x-inquiry-teacher-token') ?? '').trim();
+  // The teacher token is an application-level credential, not an owner
+  // identity. A dedicated header keeps it out of the owner-auth seam: reading
+  // Authorization here would make an app token look like a bearer identity
+  // (enforced by tests/server/identity/cookie-guard.test.ts).
+  const provided = (req.headers.get('x-inquiry-teacher-token') ?? '').trim();
   if (!provided) return false;
   const expectedBuffer = Buffer.from(expected, 'utf8');
   const providedBuffer = Buffer.from(provided, 'utf8');
@@ -69,20 +75,41 @@ export function isTeacherRequestAuthorized(
   return timingSafeEqual(expectedBuffer, providedBuffer);
 }
 
+export interface ListStudiesOptions {
+  limit?: number;
+  /** Only studies of this classroom's learners (P5-A-1). */
+  classroomId?: string;
+}
+
 export async function listStudiesForTeacher(
   db: InquiryQueryable,
-  limit = 100,
+  options: ListStudiesOptions | number = {},
 ): Promise<TeacherStudySummary[]> {
+  const limit = typeof options === 'number' ? options : (options.limit ?? 100);
+  const classroomId = typeof options === 'object' ? options.classroomId : undefined;
+  const params: unknown[] = [Math.max(1, Math.min(500, limit))];
+  let classroomFilter = '';
+  if (classroomId) {
+    // A classroom learner's owner id is `classroom:<learnerId>` (P5-A-1).
+    params.push(classroomId);
+    classroomFilter = `JOIN classroom_learners cl ON s.owner_id = 'classroom:' || cl.id
+     AND cl.classroom_id = $${params.length}`;
+  }
   const result = await db.query(
     `SELECT s.id, s.learner_key, s.status, s.revision, s.created_at, s.updated_at,
             t.key AS task_key, t.name AS task_name,
-            r.revision AS report_revision, r.status AS report_status
+            r.revision AS report_revision, r.status AS report_status,
+            c.id AS classroom_id, c.display_name AS classroom_name,
+            l.student_number
      FROM inquiry_studies s
      JOIN inquiry_tasks t ON t.id = s.task_id
      LEFT JOIN inquiry_reports r ON r.study_id = s.id
+     LEFT JOIN classroom_learners l ON s.owner_id = 'classroom:' || l.id
+     LEFT JOIN classrooms c ON c.id = l.classroom_id
+     ${classroomFilter}
      ORDER BY s.updated_at DESC
      LIMIT $1`,
-    [Math.max(1, Math.min(500, limit))],
+    params,
   );
   return result.rows.map((row) => ({
     id: String(row.id),
@@ -97,6 +124,13 @@ export async function listStudiesForTeacher(
       ? { reportRevision: Number(row.report_revision) }
       : {}),
     ...(row.report_status ? { reportStatus: String(row.report_status) } : {}),
+    ...(row.classroom_id
+      ? {
+          classroomId: String(row.classroom_id),
+          classroomName: String(row.classroom_name),
+          studentNumber: Number(row.student_number),
+        }
+      : {}),
   }));
 }
 

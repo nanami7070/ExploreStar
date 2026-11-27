@@ -445,6 +445,13 @@ const SHIPPED: readonly (readonly [
     true,
     'fb7d8a861cabf638b31a513da7e8edd717338ad8801ec9bfaeecba96a3ff5278',
   ],
+  [
+    'classroom',
+    1,
+    'baseline',
+    true,
+    '0e1b518969e8b56b1be52e8b3d4e56b1f2d7976d51ab256fc540d2ad17568044',
+  ],
 ];
 
 /**

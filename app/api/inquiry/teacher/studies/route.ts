@@ -3,6 +3,7 @@ import type { NextRequest } from 'next/server';
 
 import { isServerPersistenceConfigured } from '@/lib/config/feature-flags';
 import { getInquiryDb } from '@/lib/inquiry/server/db';
+import { ensureClassroomReady } from '@/lib/inquiry/server/classroom/db';
 import { listStudiesForTeacher } from '@/lib/inquiry/server/teacher';
 import { teacherGuard } from '@/lib/inquiry/server/teacher-http';
 
@@ -14,8 +15,16 @@ export async function GET(req: NextRequest) {
   if (denied) return denied;
   try {
     const db = await getInquiryDb();
-    const limit = Number(new URL(req.url).searchParams.get('limit') ?? 100);
-    const studies = await listStudiesForTeacher(db, Number.isFinite(limit) ? limit : 100);
+    // The classroom JOIN in listStudiesForTeacher needs the classroom tables,
+    // which are provisioned lazily on their first use.
+    await ensureClassroomReady(db);
+    const url = new URL(req.url);
+    const limit = Number(url.searchParams.get('limit') ?? 100);
+    const classroomId = url.searchParams.get('classroomId') ?? undefined;
+    const studies = await listStudiesForTeacher(db, {
+      limit: Number.isFinite(limit) ? limit : 100,
+      ...(classroomId ? { classroomId } : {}),
+    });
     return Response.json({ studies });
   } catch {
     return Response.json(

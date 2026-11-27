@@ -53,3 +53,13 @@ export function forgetStudy(studyId: string) {
   if (typeof window === 'undefined') return;
   safeSet(safeGet().filter((item) => item.studyId !== studyId));
 }
+
+/** 退出课堂时清空本机索引，切换学生时不残留上一位同学的学习记录入口。 */
+export function clearRecentStudies() {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // 存储不可用时无需处理。
+  }
+}

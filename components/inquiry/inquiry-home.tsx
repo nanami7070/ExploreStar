@@ -14,6 +14,11 @@ import { ExploreShell } from './exp-shell';
 import { TankScene, TelescopeMascot } from './exp-icons';
 import { EmptyState, ExpButton, ExpPill, Loading, PHASE_META } from './exp-ui';
 import { forgetStudy, readRecentStudies, type RecentStudy } from './recent-studies';
+import {
+  ClassroomBadge,
+  redirectToJoinIfUnauthorized,
+  useClassroomIdentity,
+} from './classroom-identity';
 
 interface TaskCard {
   id: string;
@@ -51,12 +56,21 @@ export function InquiryHome() {
   const [continues, setContinues] = useState<ContinueInfo[]>([]);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const identity = useClassroomIdentity();
 
   useEffect(() => {
+    if (identity.status === 'invalid') {
+      window.location.assign('/inquiry/join');
+      return;
+    }
     let cancelled = false;
     (async () => {
       try {
         const response = await fetch('/api/inquiry/tasks', { cache: 'no-store' });
+        if (response.status === 401) {
+          const body = (await response.json().catch(() => null)) as unknown;
+          if (redirectToJoinIfUnauthorized(401, body)) return;
+        }
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const body = (await response.json()) as { tasks: TaskCard[] };
         if (!cancelled) setTasks(body.tasks);
@@ -67,21 +81,63 @@ export function InquiryHome() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [identity.status]);
 
-  // 「继续探究」以服务端快照为准
+  // 「继续探究」以服务端「我的探究」为准：课堂学生换浏览器/设备也能恢复。
+  // 本机 localStorage 索引只作为补充（旧条目逐个快照校验，404 即删除）。
   useEffect(() => {
+    if (identity.status === 'invalid') return;
     let cancelled = false;
     (async () => {
+      const byId = new Map<string, ContinueInfo>();
+      try {
+        const response = await fetch('/api/inquiry/studies', { cache: 'no-store' });
+        if (response.status === 401) {
+          const body = (await response.json().catch(() => null)) as unknown;
+          redirectToJoinIfUnauthorized(401, body);
+          return;
+        }
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const body = (await response.json()) as {
+          studies: {
+            studyId: string;
+            status: string;
+            state: { position: { phaseIndex: number } };
+            task: { key: string; name: string; phases: { title: string }[] };
+          }[];
+        };
+        for (const study of body.studies) {
+          byId.set(study.studyId, {
+            studyId: study.studyId,
+            taskKey: study.task.key,
+            taskName: study.task.name,
+            updatedAt: '',
+            ok: true,
+            phaseIndex: study.state.position.phaseIndex,
+            phaseTitle: study.task.phases[study.state.position.phaseIndex]?.title ?? '',
+            status: study.status,
+          });
+        }
+      } catch {
+        // 服务端列表不可用时退回本机索引。
+      }
       const recent = readRecentStudies();
       const results = await Promise.allSettled(
         recent.map(async (item): Promise<ContinueInfo> => {
+          if (byId.has(item.studyId)) {
+            return byId.get(item.studyId)!;
+          }
           const response = await fetch(`/api/inquiry/study/${encodeURIComponent(item.studyId)}`, {
             cache: 'no-store',
           });
           if (response.status === 404) {
             forgetStudy(item.studyId);
             return { ...item, ok: false, phaseIndex: 0, phaseTitle: '', status: 'missing' };
+          }
+          if (response.status === 401) {
+            const body = (await response.json().catch(() => null)) as unknown;
+            redirectToJoinIfUnauthorized(401, body);
+            throw new Error('HTTP 401');
           }
           if (!response.ok) throw new Error(`HTTP ${response.status}`);
           const body = (await response.json()) as {
@@ -99,17 +155,17 @@ export function InquiryHome() {
         }),
       );
       if (cancelled) return;
-      setContinues(
-        results
-          .filter((r): r is PromiseFulfilledResult<ContinueInfo> => r.status === 'fulfilled')
-          .map((r) => r.value)
-          .filter((info) => info.ok),
-      );
+      for (const result of results) {
+        if (result.status === 'fulfilled' && result.value.ok && !byId.has(result.value.studyId)) {
+          byId.set(result.value.studyId, result.value);
+        }
+      }
+      setContinues([...byId.values()]);
     })();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [identity.status]);
 
   const trimmed = question.trim();
   const canStart = trimmed.length >= 4;
@@ -132,15 +188,28 @@ export function InquiryHome() {
         {/* 欢迎 + 提问区 */}
         <section className="exp-fade-up relative overflow-hidden rounded-3xl border border-border bg-card p-6 shadow-[var(--exp-shadow-sm)] sm:p-8">
           <div className="relative z-10">
-            <p className="text-[0.8125rem] font-semibold tracking-wide text-primary">
-              探知星 ExploreStar
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[0.8125rem] font-semibold tracking-wide text-primary">
+                探知星 ExploreStar
+              </p>
+              {identity.status === 'signed-in' ? (
+                <ClassroomBadge identity={identity.identity} />
+              ) : null}
+            </div>
             <h1 className="mt-1 text-3xl font-bold leading-tight sm:text-4xl">
-              你好，小科学家！
+              {identity.status === 'signed-in' ? '继续你的探究吧！' : '你好，小科学家！'}
             </h1>
             <p className="mt-3 max-w-2xl text-[1rem] leading-7 text-muted-foreground">
               从生活中的好奇开始，提出你的问题，AI 探究导师会陪你把它变成一次真正的科学探究。
             </p>
+            {identity.status === 'anonymous' ? (
+              <p className="mt-2 text-[0.875rem] text-muted-foreground">
+                你还没有加入课堂。
+                <Link href="/inquiry/join" className="ml-1 font-medium text-primary hover:underline">
+                  加入我的科学课堂 →
+                </Link>
+              </p>
+            ) : null}
 
             <div className="mt-6 rounded-3xl border-2 border-primary/30 bg-background p-4 shadow-[var(--exp-shadow-sm)] sm:p-5">
               <label htmlFor="inquiry-question" className="text-lg font-bold">

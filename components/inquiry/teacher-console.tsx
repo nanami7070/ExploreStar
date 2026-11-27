@@ -23,6 +23,7 @@ import { cn } from '@/lib/utils';
 
 import { ExploreShell } from './exp-shell';
 import { EmptyState, ExpButton, ExpPill, Loading } from './exp-ui';
+import { TeacherClassrooms } from './teacher-classrooms';
 import { readTeacherToken, saveTeacherToken, teacherHeaders } from './teacher-token';
 
 interface StudySummary {
@@ -35,6 +36,10 @@ interface StudySummary {
   updatedAt?: string;
   reportRevision?: number;
   reportStatus?: string;
+  /** 课堂学生的记录（P5-A-1）。 */
+  classroomId?: string;
+  classroomName?: string;
+  studentNumber?: number;
 }
 
 type ReviewStatus = 'pending' | 'approved' | 'rejected';
@@ -78,6 +83,7 @@ export function TeacherConsole() {
   const [taskFilter, setTaskFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [query, setQuery] = useState('');
+  const [selectedClassroomId, setSelectedClassroomId] = useState<string | null>(null);
 
   useEffect(() => {
     const stored = readTeacherToken();
@@ -85,14 +91,17 @@ export function TeacherConsole() {
     setTokenDraft(stored);
   }, []);
 
-  const load = useCallback(async (activeToken: string) => {
+  const load = useCallback(async (activeToken: string, classroomId: string | null = null) => {
     if (!activeToken) return;
     setLoading(true);
     setError(null);
     try {
       const headers = teacherHeaders(activeToken);
       const [studiesResponse, tasksResponse] = await Promise.all([
-        fetch('/api/inquiry/teacher/studies', { headers, cache: 'no-store' }),
+        fetch(
+          `/api/inquiry/teacher/studies${classroomId ? `?classroomId=${encodeURIComponent(classroomId)}` : ''}`,
+          { headers, cache: 'no-store' },
+        ),
         fetch('/api/inquiry/teacher/tasks', { headers, cache: 'no-store' }),
       ]);
       if (studiesResponse.status === 404) {
@@ -115,8 +124,12 @@ export function TeacherConsole() {
   }, []);
 
   useEffect(() => {
-    if (token) void load(token);
-  }, [load, token]);
+    if (token) void load(token, selectedClassroomId);
+  }, [load, selectedClassroomId, token]);
+
+  const selectClassroom = (classroomId: string | null) => {
+    setSelectedClassroomId(classroomId);
+  };
 
   const enter = () => {
     const trimmed = tokenDraft.trim();
@@ -156,7 +169,7 @@ export function TeacherConsole() {
         setError(body.error ?? '审核没有保存成功。');
         return;
       }
-      await load(token);
+      await load(token, selectedClassroomId);
     } catch {
       setError('网络中断，审核没有保存成功。');
     }
@@ -176,10 +189,20 @@ export function TeacherConsole() {
 
   const filteredStudies = useMemo(() => {
     const list = studies ?? [];
+    const needle = query.trim().toLowerCase();
     return list.filter((study) => {
       if (taskFilter !== 'all' && study.taskKey !== taskFilter) return false;
       if (statusFilter !== 'all' && study.status !== statusFilter) return false;
-      if (query.trim() && !study.learnerKey.toLowerCase().includes(query.trim().toLowerCase())) return false;
+      if (needle) {
+        const haystack = [
+          study.learnerKey,
+          study.classroomName ?? '',
+          study.studentNumber !== undefined ? String(study.studentNumber).padStart(2, '0') : '',
+        ]
+          .join(' ')
+          .toLowerCase();
+        if (!haystack.includes(needle)) return false;
+      }
       return true;
     });
   }, [studies, taskFilter, statusFilter, query]);
@@ -272,6 +295,13 @@ export function TeacherConsole() {
           </div>
         ) : null}
 
+        {/* 课堂管理（P5-A-1） */}
+        <TeacherClassrooms
+          token={token}
+          selectedClassroomId={selectedClassroomId}
+          onSelectClassroom={selectClassroom}
+        />
+
         {/* 学生记录 */}
         <section className="mt-7">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -336,7 +366,9 @@ export function TeacherConsole() {
                       {study.taskName}
                     </Link>
                     <p className="text-[0.75rem] text-muted-foreground">
-                      匿名学习者 {study.learnerKey}
+                      {study.classroomName
+                        ? `${study.classroomName} · ${String(study.studentNumber).padStart(2, '0')}号`
+                        : `匿名学习者 ${study.learnerKey}`}
                       {study.updatedAt
                         ? ` · 最近活动 ${new Date(study.updatedAt).toLocaleString('zh-CN')}`
                         : ''}

@@ -361,6 +361,32 @@ async function validateBootConfiguration(): Promise<void> {
   //
   // A registration that throws stops the process too, reported as a startup
   // failure with its stack (it is host code, not a setting).
+  //
+  // Classroom identity (P5-A-1) registers its session method first: a request
+  // with a classroom session cookie resolves to the classroom learner's owner
+  // id, without one it falls through to the anonymous cookie (the anonymous
+  // dev mode). The env-selected fixed owners, when configured, stay last —
+  // they authenticate every request, so anything after them would never be
+  // asked (`assertCatchAllPlacement`). The env is read raw here (a malformed
+  // value must fail the boot through the validation below with its proper
+  // refusal, not with a plain registration error), and a registration a host
+  // already made wins: registering again would throw. A registration that
+  // fails for any reason is left to `validateOwnerIdentityConfiguration` to
+  // refuse with the full message.
+  const { classroomSessionMethod, configureOwnerAuthentication, sharedTeamAuthMethod, singleUserAuthMethod } =
+    await import('@/lib/server/identity');
+  try {
+    configureOwnerAuthentication({
+      methods: [
+        classroomSessionMethod,
+        ...(process.env.PERSISTENCE_SHARED_OWNER_ID?.trim() ? [sharedTeamAuthMethod()] : []),
+        ...(process.env.OWNER_SINGLE_USER?.trim() ? [singleUserAuthMethod()] : []),
+      ],
+    });
+  } catch (error) {
+    console.warn('[boot] classroom identity registration skipped:', (error as Error).message);
+  }
+
   const { validateOwnerIdentityConfiguration } = await import('@/lib/server/identity/registry');
   runConfigurationCheck(validateOwnerIdentityConfiguration);
 

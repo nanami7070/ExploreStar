@@ -7,6 +7,8 @@ import type { NextRequest } from 'next/server';
 
 import { isServerPersistenceConfigured } from '@/lib/config/feature-flags';
 import { getInquiryDb } from '@/lib/inquiry/server/db';
+import { ensureClassroomReady } from '@/lib/inquiry/server/classroom/db';
+import { classroomInfoForOwner } from '@/lib/inquiry/server/classroom/store';
 import { listReportVersions, loadCurrentReport } from '@/lib/inquiry/server/reports';
 import { loadInquiryStudyForTeacher } from '@/lib/inquiry/server/store';
 import { teacherGuard } from '@/lib/inquiry/server/teacher-http';
@@ -23,10 +25,12 @@ export async function GET(
   const { id } = await params;
   try {
     const db = await getInquiryDb();
+    await ensureClassroomReady(db);
     const study = await loadInquiryStudyForTeacher(db, id);
     if (!study) return new Response('Not found', { status: 404 });
     const report = await loadCurrentReport(db, id);
     const versions = await listReportVersions(db, id);
+    const classroom = await classroomInfoForOwner(db, study.ownerId);
     return Response.json({
       studyId: study.id,
       revision: study.revision,
@@ -36,6 +40,7 @@ export async function GET(
       state: study.state,
       report,
       versions,
+      ...(classroom ? { classroom } : {}),
     });
   } catch {
     return Response.json(
