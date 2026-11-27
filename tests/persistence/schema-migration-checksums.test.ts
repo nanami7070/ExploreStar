@@ -446,6 +446,13 @@ const SHIPPED: readonly (readonly [
     'fb7d8a861cabf638b31a513da7e8edd717338ad8801ec9bfaeecba96a3ff5278',
   ],
   [
+    'inquiry',
+    7,
+    'task-generation-lifecycle',
+    true,
+    '1ff10ef5941fd090997dcecb60d70bd1f8d2b86e324f5556b9cda5ef2e7bb262',
+  ],
+  [
     'classroom',
     1,
     'baseline',

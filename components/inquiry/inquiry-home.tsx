@@ -38,6 +38,16 @@ interface ContinueInfo extends RecentStudy {
   status: string;
 }
 
+interface PendingGeneration {
+  draftId: string;
+  status: string;
+  originalQuestion: string;
+  refinedQuestion: string | null;
+  safeErrorCode: string | null;
+  hasDefinition: boolean;
+  updatedAt: string;
+}
+
 /** 灵感问题:只是打开思路,点击后填入输入框。 */
 const INSPIRATION = [
   '为什么彩虹有不同的颜色？',
@@ -54,6 +64,7 @@ export function InquiryHome() {
   const [question, setQuestion] = useState('');
   const [tasks, setTasks] = useState<TaskCard[] | null>(null);
   const [continues, setContinues] = useState<ContinueInfo[]>([]);
+  const [pendingGenerations, setPendingGenerations] = useState<PendingGeneration[]>([]);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const identity = useClassroomIdentity();
@@ -76,6 +87,31 @@ export function InquiryHome() {
         if (!cancelled) setTasks(body.tasks);
       } catch {
         if (!cancelled) setError('暂时无法读取示例任务，不影响你自己提问。');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [identity.status]);
+
+  // 未确认的生成方案：刷新/换设备后仍能从这里继续，不用重新提问。
+  useEffect(() => {
+    if (identity.status === 'invalid') return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const response = await fetch('/api/inquiry/generate/list', { cache: 'no-store' });
+        if (!response.ok) return;
+        const body = (await response.json()) as { generations?: PendingGeneration[] };
+        if (!cancelled) {
+          setPendingGenerations(
+            (body.generations ?? []).filter(
+              (item) => item.status !== 'confirmed' && !item.hasDefinition ? true : item.status === 'ready',
+            ),
+          );
+        }
+      } catch {
+        // A failure here never blocks starting a new inquiry.
       }
     })();
     return () => {
@@ -209,6 +245,37 @@ export function InquiryHome() {
                   加入我的科学课堂 →
                 </Link>
               </p>
+            ) : null}
+
+            {pendingGenerations.length > 0 ? (
+              <div className="mt-5 rounded-3xl border border-primary/30 bg-background p-4 sm:p-5">
+                <p className="flex items-center gap-1.5 text-[0.9375rem] font-bold">
+                  <Sparkles className="h-4 w-4 text-primary" aria-hidden />
+                  还没完成的探究计划
+                </p>
+                <ul className="mt-2 space-y-2">
+                  {pendingGenerations.slice(0, 5).map((item) => (
+                    <li key={item.draftId}>
+                      <Link
+                        href={`/inquiry/new?draft=${encodeURIComponent(item.draftId)}`}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3 py-2 text-left transition-colors hover:bg-muted"
+                        data-testid={`pending-generation-${item.draftId}`}
+                      >
+                        <span className="min-w-0 flex-1 truncate text-[0.875rem]">
+                          {item.originalQuestion}
+                        </span>
+                        <ExpPill tone={item.status === 'ready' ? 'success' : 'info'}>
+                          {item.status === 'ready'
+                            ? '方案已准备好'
+                            : item.status === 'failed'
+                              ? '再试一次'
+                              : '继续等待'}
+                        </ExpPill>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ) : null}
 
             <div className="mt-6 rounded-3xl border-2 border-primary/30 bg-background p-4 shadow-[var(--exp-shadow-sm)] sm:p-5">

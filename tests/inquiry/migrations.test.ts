@@ -72,6 +72,7 @@ describe('inquiry store migrations', () => {
         'inquiry_events',
         'inquiry_evidence',
         'inquiry_experiments',
+        'inquiry_generation_events',
         'inquiry_report_versions',
         'inquiry_reports',
         'inquiry_studies',
@@ -133,6 +134,7 @@ describe('inquiry store migrations', () => {
         { version: 4, name: 'evaluation-reports-and-review' },
         { version: 5, name: 'scope-projection-keys' },
         { version: 6, name: 'task-generation' },
+        { version: 7, name: 'task-generation-lifecycle' },
       ]);
     } finally {
       await db.close();

@@ -7,7 +7,7 @@
  * 确认后由一个幂等命令创建学习会话并进入现有工作台。
  */
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, GraduationCap, Lightbulb, Sparkles } from 'lucide-react';
+import { ArrowLeft, GraduationCap, Lightbulb } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { InquiryTask } from '@/lib/inquiry/domain/types';
@@ -16,7 +16,9 @@ import { ExploreShell } from './exp-shell';
 import { ExpButton, ExpPill, Note } from './exp-ui';
 import { TaskPreview } from './task-preview';
 import { rememberStudy } from './recent-studies';
+import { GenerationProgress } from './generation-progress';
 import type { UnderstandResult } from '@/lib/inquiry/generation/understand';
+import type { GenerationErrorCode, GenerationStatus } from '@/lib/inquiry/domain/generation';
 
 /** Mirrors lib/inquiry/generation/understand.ts; kept local so the client
  *  bundle never imports the server-only generation module. */
@@ -26,12 +28,12 @@ type Stage = 'asking' | 'generating' | 'preview';
 
 const QUESTION_LIMIT = 300;
 
-const GENERATING_STEPS = [
-  '导师正在理解你的问题…',
-  '正在设计六步探究地图…',
-  '正在挑选材料和想好安全提醒…',
-  '快好了，再等一下下…',
-];
+interface GenerationState {
+  status: GenerationStatus;
+  errorCode: GenerationErrorCode | null;
+  draftId: string | null;
+  reconnecting: boolean;
+}
 
 function newCommandId(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
@@ -51,52 +53,134 @@ export function NewInquiryFlow() {
   const [version, setVersion] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [generatingStep, setGeneratingStep] = useState(0);
+  const [generation, setGeneration] = useState<GenerationState>({
+    status: 'created',
+    errorCode: null,
+    draftId: null,
+    reconnecting: false,
+  });
+  const idempotencyKeyRef = useRef<string | null>(null);
   const startedRef = useRef(false);
+  const resumeRef = useRef(false);
+
+  const showGenerationResult = useCallback((body: {
+    draftId?: string;
+    version?: number;
+    definition?: InquiryTask;
+    originalQuestion?: string;
+    refinedQuestion?: string;
+  }) => {
+    if (!body.definition || !body.draftId) return false;
+    setDraftId(body.draftId);
+    setVersion(body.version ?? 1);
+    setDefinition(body.definition);
+    if (body.originalQuestion) setQuestion(body.originalQuestion);
+    if (body.refinedQuestion) setRefinedQuestion(body.refinedQuestion);
+    setGeneration({ status: 'ready', errorCode: null, draftId: body.draftId, reconnecting: false });
+    setStage('preview');
+    return true;
+  }, []);
 
   const generate = useCallback(
     async (
       questionText: string,
       refined: string,
-      options?: { feedback?: string; existingDraftId?: string | null },
+      options?: { feedback?: string; existingDraftId?: string | null; retry?: boolean },
     ) => {
+      // A request id survives re-renders and reconnect; repeated clicks replay
+      // the same generation instead of starting a second model call.
+      if (!options?.retry || !idempotencyKeyRef.current) {
+        idempotencyKeyRef.current = `gen-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      }
       setBusy(true);
       setError(null);
       setStage('generating');
+      setGeneration({
+        status: 'validating',
+        errorCode: null,
+        draftId: options?.existingDraftId ?? null,
+        reconnecting: false,
+      });
       try {
-        const response = await fetch('/api/inquiry/generate/task', {
+        const createResponse = await fetch('/api/inquiry/generate/task', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             originalQuestion: questionText,
             refinedQuestion: refined,
+            idempotencyKey: idempotencyKeyRef.current,
             ...(options?.feedback ? { feedback: options.feedback } : {}),
             ...(options?.existingDraftId ? { draftId: options.existingDraftId } : {}),
           }),
         });
-        const body = (await response.json().catch(() => ({}))) as {
+        const body = (await createResponse.json().catch(() => ({}))) as {
           draftId?: string;
+          status?: GenerationStatus;
           version?: number;
           definition?: InquiryTask;
+          originalQuestion?: string;
+          refinedQuestion?: string;
+          errorCode?: GenerationErrorCode;
           error?: string;
         };
-        if (!response.ok || !body.definition || !body.draftId) {
+        if (!createResponse.ok || !body.draftId) {
+          setGeneration({
+            status: 'failed',
+            errorCode: body.errorCode ?? 'MODEL_UNAVAILABLE',
+            draftId: options?.existingDraftId ?? null,
+            reconnecting: false,
+          });
           setError(body.error ?? '导师这次没有把方案整理好，请再试一次。');
-          setStage(options?.existingDraftId ? 'preview' : 'asking');
+          return;
+        }
+        if (body.definition) {
+          showGenerationResult(body);
           return;
         }
         setDraftId(body.draftId);
-        setVersion(body.version ?? 1);
-        setDefinition(body.definition);
-        setStage('preview');
+        setGeneration({
+          status: body.status ?? 'validating',
+          errorCode: null,
+          draftId: body.draftId,
+          reconnecting: false,
+        });
+        // The create call persists the question and returns quickly; running
+        // the model is a separate call so the SSE stream can be subscribed
+        // first and show genuine server-owned steps.
+        const runResponse = await fetch(
+          `/api/inquiry/generate/${encodeURIComponent(body.draftId)}/run`,
+          { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' },
+        );
+        const runBody = (await runResponse.json().catch(() => ({}))) as {
+          definition?: InquiryTask;
+          status?: GenerationStatus;
+          safeErrorCode?: GenerationErrorCode | null;
+          errorCode?: GenerationErrorCode;
+          error?: string;
+        };
+        if (runResponse.ok && runBody.definition) {
+          showGenerationResult({ ...runBody, draftId: body.draftId });
+          return;
+        }
+        setGeneration({
+          status: 'failed',
+          errorCode: runBody.safeErrorCode ?? runBody.errorCode ?? 'MODEL_UNAVAILABLE',
+          draftId: body.draftId,
+          reconnecting: false,
+        });
+        setError(runBody.error ?? '导师这次没有把方案整理好，请再试一次。');
       } catch {
+        setGeneration((previous) => ({
+          ...previous,
+          status: 'failed',
+          errorCode: 'MODEL_UNAVAILABLE',
+        }));
         setError('网络中断了，方案没有生成成功。请再试一次。');
-        setStage(options?.existingDraftId ? 'preview' : 'asking');
       } finally {
         setBusy(false);
       }
     },
-    [],
+    [showGenerationResult],
   );
 
   const understand = useCallback(
@@ -145,16 +229,107 @@ export function NewInquiryFlow() {
     }
   }, [understand]);
 
-  // 生成等待文案轮播
+  // Refresh/reconnect: restore the latest generation for this owner instead
+  // of relying on React local state. A ready plan resumes at preview.
   useEffect(() => {
-    if (stage !== 'generating') return;
-    setGeneratingStep(0);
-    const timer = setInterval(
-      () => setGeneratingStep((step) => Math.min(step + 1, GENERATING_STEPS.length - 1)),
-      2600,
+    if (resumeRef.current) return;
+    resumeRef.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const resumeDraft = params.get('draft');
+    if (!resumeDraft) return;
+    (async () => {
+      try {
+        const response = await fetch(
+          `/api/inquiry/generate/${encodeURIComponent(resumeDraft)}/status`,
+          { cache: 'no-store' },
+        );
+        if (!response.ok) return;
+        const body = (await response.json()) as {
+          status?: GenerationStatus;
+          safeErrorCode?: GenerationErrorCode | null;
+          definition?: InquiryTask;
+          originalQuestion?: string;
+          refinedQuestion?: string;
+          version?: number;
+          draftId?: string;
+          error?: string;
+        };
+        idempotencyKeyRef.current = `resume-${resumeDraft}`;
+        if (body.status === 'ready' && body.definition) {
+          showGenerationResult(body as never);
+          return;
+        }
+        setQuestion(body.originalQuestion ?? '');
+        if (body.refinedQuestion) setRefinedQuestion(body.refinedQuestion);
+        setDraftId(resumeDraft);
+        setGeneration({
+          status: body.status ?? 'created',
+          errorCode: body.safeErrorCode ?? null,
+          draftId: resumeDraft,
+          reconnecting: false,
+        });
+        if (body.status === 'failed' || body.status === 'cancelled') {
+          setError('这次没能准备好，请再试一次。');
+        } else if (body.status && body.status !== 'ready') {
+          setStage('generating');
+        }
+      } catch {
+        // A failed status fetch keeps the question input usable.
+      }
+    })();
+  }, [showGenerationResult]);
+
+  // Subscribe to server-owned events while a generation is live. The stream
+  // is a notification channel; the persisted snapshot is the source of truth.
+  useEffect(() => {
+    if (stage !== 'generating' || !generation.draftId) return;
+    const source = new EventSource(
+      `/api/inquiry/generate/${encodeURIComponent(generation.draftId)}/events`,
     );
-    return () => clearInterval(timer);
-  }, [stage]);
+    const apply = (event: MessageEvent) => {
+      try {
+        const body = JSON.parse(event.data) as {
+          status?: GenerationStatus;
+          safeErrorCode?: GenerationErrorCode | null;
+          definition?: InquiryTask;
+          draftId?: string;
+          originalQuestion?: string;
+          refinedQuestion?: string;
+          version?: number;
+        };
+        if (body.status === 'ready' && body.definition) {
+          showGenerationResult(body as never);
+          source.close();
+        } else if (event.type === 'snapshot' && body.status) {
+          setGeneration((previous) => ({
+            ...previous,
+            status: body.status as GenerationStatus,
+            errorCode: body.safeErrorCode ?? null,
+            reconnecting: false,
+          }));
+        } else if (event.type === 'generation.failed') {
+          setGeneration((previous) => ({
+            ...previous,
+            status: 'failed',
+            errorCode: body.safeErrorCode ?? previous.errorCode,
+          }));
+        }
+      } catch {
+        // Ignore a malformed frame; the next snapshot corrects it.
+      }
+    };
+    source.onmessage = apply;
+    source.addEventListener('snapshot', apply as EventListener);
+    source.addEventListener('generation.failed', apply as EventListener);
+    source.addEventListener('done', apply as EventListener);
+    source.onerror = () => {
+      setGeneration((previous) => ({ ...previous, reconnecting: true }));
+    };
+    source.addEventListener('connected', () => {
+      setGeneration((previous) => ({ ...previous, reconnecting: false }));
+    });
+    return () => source.close();
+  }, [stage, generation.draftId, showGenerationResult]);
 
   const submitQuestion = () => {
     const trimmed = question.trim();
@@ -164,6 +339,8 @@ export function NewInquiryFlow() {
     setDefinition(null);
     setDraftId(null);
     setVersion(0);
+    idempotencyKeyRef.current = null;
+    setGeneration({ status: 'created', errorCode: null, draftId: null, reconnecting: false });
     void understand(trimmed, [], 1);
   };
 
@@ -218,11 +395,36 @@ export function NewInquiryFlow() {
     setUnderstanding(null);
     setClarifications([]);
     setError(null);
+    setGeneration({ status: 'created', errorCode: null, draftId: null, reconnecting: false });
   };
 
   const refine = (feedback: string) => {
     if (!definition) return;
     void generate(question.trim(), refinedQuestion, { feedback, existingDraftId: draftId });
+  };
+
+  const retryGeneration = () => {
+    void generate(question.trim(), refinedQuestion || question.trim(), {
+      existingDraftId: generation.draftId ?? draftId,
+      retry: true,
+    });
+  };
+
+  const cancelGenerationRequest = async () => {
+    if (!generation.draftId) {
+      backToQuestion();
+      return;
+    }
+    try {
+      await fetch(`/api/inquiry/generate/${encodeURIComponent(generation.draftId)}/cancel`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      });
+    } catch {
+      // The lease expires on its own if the cancel request cannot reach us.
+    }
+    backToQuestion();
   };
 
   const followUp =
@@ -265,27 +467,15 @@ export function NewInquiryFlow() {
             </div>
           </>
         ) : stage === 'generating' ? (
-          <section className="exp-card mt-6 flex flex-col items-center gap-4 px-6 py-12 text-center">
-            <span className="grid h-16 w-16 place-items-center rounded-full bg-[var(--exp-teal-soft)] text-[var(--exp-teal)]">
-              <Sparkles className="h-8 w-8 animate-pulse" aria-hidden />
-            </span>
-            <div>
-              <p className="text-lg font-bold" role="status">
-                {GENERATING_STEPS[generatingStep]}
-              </p>
-              <p className="mt-1 text-[0.875rem] text-muted-foreground">
-                正在为「{refinedQuestion || question.trim()}」设计探究方案
-              </p>
-            </div>
-            <div className="exp-loading">
-              <span className="exp-loading-dot" />
-              <span className="exp-loading-dot" />
-              <span className="exp-loading-dot" />
-            </div>
-            <p className="max-w-md text-[0.75rem] text-muted-foreground">
-              这一步需要和导师商量，通常要十几秒，请耐心等一等。
-            </p>
-          </section>
+          <GenerationProgress
+            status={generation.status}
+            question={refinedQuestion || question.trim()}
+            errorCode={generation.errorCode}
+            reconnecting={generation.reconnecting}
+            onRetry={retryGeneration}
+            onEditQuestion={backToQuestion}
+            onCancel={() => void cancelGenerationRequest()}
+          />
         ) : (
           <section className="exp-fade-up mt-4 space-y-4">
             {/* 问题输入 */}

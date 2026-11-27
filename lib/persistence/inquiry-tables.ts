@@ -197,6 +197,43 @@ CREATE TABLE inquiry_task_drafts (
 CREATE INDEX inquiry_task_drafts_owner_idx
   ON inquiry_task_drafts(owner_id, updated_at DESC);`,
     },
+    {
+      version: 7,
+      name: 'task-generation-lifecycle',
+      // P5-A-2: the draft now carries a generation lifecycle. `definition` is
+      // nullable so the original question can be persisted BEFORE the slow
+      // model call; only a fully validated result may reach status='ready'.
+      // The lease is held by the in-request executor, not a durable worker.
+      transaction: true,
+      up: `
+ALTER TABLE inquiry_task_drafts ALTER COLUMN definition DROP NOT NULL;
+ALTER TABLE inquiry_task_drafts ADD COLUMN generation_status TEXT NOT NULL DEFAULT 'ready';
+ALTER TABLE inquiry_task_drafts ADD COLUMN generation_step TEXT;
+ALTER TABLE inquiry_task_drafts ADD COLUMN attempt_count INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE inquiry_task_drafts ADD COLUMN idempotency_key TEXT;
+ALTER TABLE inquiry_task_drafts ADD COLUMN safe_error_code TEXT;
+ALTER TABLE inquiry_task_drafts ADD COLUMN lease_owner TEXT;
+ALTER TABLE inquiry_task_drafts ADD COLUMN lease_expires_at TIMESTAMPTZ;
+ALTER TABLE inquiry_task_drafts ADD COLUMN started_at TIMESTAMPTZ;
+ALTER TABLE inquiry_task_drafts ADD COLUMN finished_at TIMESTAMPTZ;
+ALTER TABLE inquiry_task_drafts ADD COLUMN schema_version INTEGER NOT NULL DEFAULT 1;
+CREATE UNIQUE INDEX inquiry_task_drafts_idempotency_idx
+  ON inquiry_task_drafts(owner_id, idempotency_key) WHERE idempotency_key IS NOT NULL;
+CREATE INDEX inquiry_task_drafts_recovery_idx
+  ON inquiry_task_drafts(owner_id, generation_status, updated_at DESC);
+
+CREATE TABLE inquiry_generation_events (
+  draft_id TEXT NOT NULL REFERENCES inquiry_task_drafts(id) ON DELETE CASCADE,
+  seq INTEGER NOT NULL,
+  type TEXT NOT NULL,
+  status TEXT,
+  attempt INTEGER NOT NULL DEFAULT 0,
+  safe_error_code TEXT,
+  payload JSONB,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (draft_id, seq)
+);`,
+    },
   ],
 };
 

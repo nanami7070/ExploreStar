@@ -1,25 +1,25 @@
 /**
- * POST /api/inquiry/generate/task — generate (or regenerate) a task draft.
+ * POST /api/inquiry/generate/task — create or replay a generation record.
  *
- * The reply carries the compiled definition for preview plus the draft id the
- * confirm step needs. Regenerating with `draftId` + `feedback` stores a new
- * version of the same draft; no study exists yet.
+ * P5-A-2 step 1: the original question is persisted BEFORE any model call.
+ * This route does NOT call the model — it returns a draftId so the client can
+ * subscribe to the event stream before the slow work starts. The model runs
+ * in POST /api/inquiry/generate/:draftId/run.
  */
 import type { NextRequest } from 'next/server';
 
 import { isServerPersistenceConfigured } from '@/lib/config/feature-flags';
-import { generateTaskDefinition, modelCompletion } from '@/lib/inquiry/generation/service';
+import { startGeneration } from '@/lib/inquiry/server/generation-store';
 import { screenQuestion } from '@/lib/inquiry/generation/understand';
 import { getInquiryDb } from '@/lib/inquiry/server/db';
-import { saveTaskDraft } from '@/lib/inquiry/server/store';
 import { ownerApiError, ownerJson } from '@/lib/server/agent-runtime/route-response';
 import { withRequestOwner } from '@/lib/server/identity/with-owner';
-import { resolveModelFromHeaders } from '@/lib/server/resolve-model';
 
 export const runtime = 'nodejs';
 
 const QUESTION_LIMIT = 300;
 const FEEDBACK_LIMIT = 300;
+const KEY_PATTERN = /^[A-Za-z0-9_-]{8,80}$/;
 
 export async function POST(req: NextRequest) {
   if (!isServerPersistenceConfigured()) return new Response('Not found', { status: 404 });
@@ -39,6 +39,10 @@ export async function POST(req: NextRequest) {
     const feedback =
       typeof body.feedback === 'string' ? body.feedback.trim().slice(0, FEEDBACK_LIMIT) : '';
     const draftId = typeof body.draftId === 'string' && body.draftId ? body.draftId : undefined;
+    const idempotencyKey =
+      typeof body.idempotencyKey === 'string' && KEY_PATTERN.test(body.idempotencyKey.trim())
+        ? body.idempotencyKey.trim()
+        : `auto-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
     if (!originalQuestion || !refinedQuestion) {
       return ownerApiError('MISSING_REQUIRED_FIELD', 400, '缺少探究问题', responseHeaders);
@@ -48,60 +52,43 @@ export async function POST(req: NextRequest) {
     }
     if (screenQuestion(`${originalQuestion}\n${feedback}`)) {
       return ownerApiError(
-        'CONTENT_SENSITIVE',
+        'UNSAFE_EXPERIMENT_PLAN',
         400,
         '这个话题不安全，我们不能这样探究。换一个安全的问题试试吧。',
         responseHeaders,
       );
     }
 
-    let resolved;
-    try {
-      resolved = await resolveModelFromHeaders(req, 'inquiry-tutor');
-    } catch {
-      return ownerApiError('MODEL_CONFIG_INVALID', 400, '探究导师暂时不在线', responseHeaders);
-    }
-
-    const definition = await generateTaskDefinition(modelCompletion(resolved), {
-      originalQuestion,
-      refinedQuestion,
-      ...(feedback ? { feedback } : {}),
-    });
-    if (!definition) {
-      return ownerApiError(
-        'GENERATION_FAILED',
-        502,
-        '导师这次没有把方案整理好，请再试一次',
-        responseHeaders,
-      );
-    }
-
     try {
       const db = await getInquiryDb();
-      const draft = await saveTaskDraft(db, {
+      const started = await startGeneration(db, {
         ownerId: principal.ownerId,
-        ...(draftId ? { draftId } : {}),
         originalQuestion,
         refinedQuestion,
-        definition,
         ...(feedback ? { feedback } : {}),
+        ...(draftId ? { draftId } : {}),
+        idempotencyKey,
       });
+      const snapshot = started.snapshot;
       return ownerJson(
         {
-          draftId: draft.id,
-          version: draft.version,
-          definition: draft.definition,
-          originalQuestion: draft.originalQuestion,
-          refinedQuestion: draft.refinedQuestion,
+          draftId: snapshot.draftId,
+          status: snapshot.status,
+          version: snapshot.version,
+          definition: snapshot.definition,
+          originalQuestion: snapshot.originalQuestion,
+          refinedQuestion: snapshot.refinedQuestion,
+          replayed: started.replayed,
         },
-        draft.version > 1 ? 200 : 201,
+        started.replayed ? 200 : 201,
         responseHeaders,
       );
     } catch (error) {
-      if ((error as { code?: string })?.code === 'CONFLICT') {
-        return ownerApiError('RUN_STATE_CONFLICT', 409, '这个方案已经确认开始了', responseHeaders);
+      const code = (error as { code?: string }).code;
+      if (code === 'CONFLICT') {
+        return ownerApiError('GENERATION_CONFLICT', 409, '这个方案正在准备中，请稍等', responseHeaders);
       }
-      return ownerApiError('INTERNAL_ERROR', 503, '暂时无法保存方案，请稍后再试', responseHeaders);
+      return ownerApiError('PERSISTENCE_FAILED', 503, '暂时无法保存你的问题，请稍后再试', responseHeaders);
     }
   });
 }
