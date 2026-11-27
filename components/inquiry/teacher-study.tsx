@@ -54,6 +54,7 @@ export function TeacherStudy({ studyId }: { studyId: string }) {
   const [busy, setBusy] = useState(false);
   const [reviewer, setReviewer] = useState('');
   const [comment, setComment] = useState('');
+  const [publishLevel, setPublishLevel] = useState(false);
   const [section, setSection] = useState<Section>('records');
   const recordsRef = useRef<HTMLDivElement>(null);
 
@@ -129,6 +130,8 @@ export function TeacherStudy({ studyId }: { studyId: string }) {
             reviewer: reviewer.trim(),
             status,
             ...(comment.trim() ? { comment: comment.trim() } : {}),
+            // Only an approved review can publish; default unchecked.
+            publishLevelToStudent: status === 'approved' && publishLevel,
           }),
         },
       );
@@ -400,6 +403,17 @@ export function TeacherStudy({ studyId }: { studyId: string }) {
                           placeholder="可选"
                         />
                       </label>
+                      <label className="flex items-center gap-2 text-[0.8125rem]">
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 rounded border-input"
+                          checked={publishLevel}
+                          onChange={(event) => setPublishLevel(event.target.checked)}
+                          disabled={busy}
+                          data-testid="publish-level-checkbox"
+                        />
+                        向学生展示评价等级
+                      </label>
                       <ExpButton size="sm" disabled={busy} onClick={() => void review('approved')}>
                         <UserCheck className="h-4 w-4" aria-hidden />
                         审核通过
@@ -408,7 +422,7 @@ export function TeacherStudy({ studyId }: { studyId: string }) {
                         需要修改
                       </ExpButton>
                       <span className="text-[0.75rem] text-muted-foreground">
-                        本报告由 AI 生成；审核结果会保留为新的报告版本。
+                        本报告由 AI 生成；审核结果会保留为新的报告版本。等级默认不向学生公开，需勾选上面的选项。
                       </span>
                     </div>
                     <div className="exp-card mt-4 p-4 sm:p-5">

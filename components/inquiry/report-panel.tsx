@@ -7,15 +7,15 @@
 import { FileText, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
-import type { InquiryReportDocument } from '@/lib/inquiry/evaluation/report';
+import type { StudentReportDocument } from '@/lib/inquiry/server/report-dto';
 
 import { ExpButton, Loading } from './exp-ui';
-import { ReportView } from './report-view';
+import { StudentReportView } from './student-report-view';
 
 interface CurrentReportPayload {
   revision: number;
   status: string;
-  document: InquiryReportDocument;
+  document: StudentReportDocument;
   studyRevision: number;
   evaluationVersion: string;
   stale: boolean;
@@ -78,7 +78,7 @@ export function InquiryReportPanel({
         method: 'POST',
       });
       const body = (await response.json().catch(() => ({}))) as {
-        report?: { document: InquiryReportDocument };
+        report?: CurrentReportPayload;
         versions?: VersionSummary[];
         error?: string;
       };
@@ -126,7 +126,7 @@ export function InquiryReportPanel({
       ) : null}
       {report ? (
         <div className="mt-5">
-          <ReportView document={report.document} stale={report.stale} variant="student" />
+          <StudentReportView document={report.document} stale={report.stale} />
           {versions.length > 1 ? (
             <p className="mt-4 text-[0.75rem] text-muted-foreground">
               历史报告版本：{versions.map((version) => `r${version.revision}`).join('、')}（每次重新生成都会保留旧版本）

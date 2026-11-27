@@ -36,6 +36,8 @@ export interface ReportReview {
   reviewer?: string;
   reviewedAt?: string;
   comment?: string;
+  /** Teacher-controlled level publication; never set by an AI-generated report. */
+  publishLevelToStudent?: boolean;
 }
 
 export interface ReportTimelineItem {

@@ -12,17 +12,17 @@ import type { InquiryReportDocument, ReportReviewStatus } from '@/lib/inquiry/ev
 import type { InquiryDb, InquiryQueryable } from './db';
 import { InquiryStoreError } from './store';
 
-export interface StoredReport {
+export interface StoredReport<TDocument = InquiryReportDocument> {
   studyId: string;
   revision: number;
   status: string;
-  document: InquiryReportDocument;
+  document: TDocument;
   studyRevision: number;
   evaluationVersion: string;
   updatedAt?: string;
 }
 
-export interface CurrentReport extends StoredReport {
+export interface CurrentReport<TDocument = InquiryReportDocument> extends StoredReport<TDocument> {
   /** True when the inquiry has changed since this report was generated. */
   stale: boolean;
   currentStudyRevision: number;
@@ -209,6 +209,8 @@ export async function reviewInquiryReport(
     status: Extract<ReportReviewStatus, 'approved' | 'needs_revision'>;
     comment?: string;
     reviewedAt: string;
+    /** Teacher-controlled: may the student see the confirmed levels? Default false. */
+    publishLevelToStudent?: boolean;
   },
 ): Promise<StoredReport> {
   return db.transaction(async (tx) => {
@@ -230,6 +232,8 @@ export async function reviewInquiryReport(
         reviewer: input.reviewer,
         reviewedAt: input.reviewedAt,
         ...(input.comment ? { comment: input.comment } : {}),
+        publishLevelToStudent:
+          input.status === 'approved' && input.publishLevelToStudent === true,
       },
     };
     const revision = await nextRevision(tx, input.studyId);

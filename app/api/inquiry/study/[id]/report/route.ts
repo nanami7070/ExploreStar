@@ -13,6 +13,7 @@ import { createSemanticEvaluator } from '@/lib/inquiry/evaluation/semantic';
 import { getInquiryDb } from '@/lib/inquiry/server/db';
 import { generateInquiryReport } from '@/lib/inquiry/server/report-service';
 import { listReportVersions, loadCurrentReport } from '@/lib/inquiry/server/reports';
+import { toStudentReportPayload } from '@/lib/inquiry/server/report-dto';
 import { InquiryStoreError } from '@/lib/inquiry/server/store';
 import {
   ownerApiError,
@@ -35,7 +36,8 @@ export async function GET(
       const db = await getInquiryDb();
       const report = await loadCurrentReport(db, id, principal.ownerId);
       const versions = await listReportVersions(db, id, principal.ownerId);
-      return ownerJson({ report, versions }, 200, responseHeaders);
+      // Server-side field filtering: internal scores never leave this boundary.
+      return ownerJson(toStudentReportPayload(report, versions), 200, responseHeaders);
     } catch {
       return ownerApiError('INTERNAL_ERROR', 503, '暂时无法读取学习报告', responseHeaders);
     }
@@ -66,13 +68,14 @@ export async function POST(
     }
 
     try {
-      const { report } = await generateInquiryReport(db, {
+      await generateInquiryReport(db, {
         studyId: id,
         ownerId: principal.ownerId,
         semantic,
       });
+      const report = await loadCurrentReport(db, id, principal.ownerId);
       const versions = await listReportVersions(db, id, principal.ownerId);
-      return ownerJson({ report, versions }, 201, responseHeaders);
+      return ownerJson(toStudentReportPayload(report, versions), 201, responseHeaders);
     } catch (error) {
       if (error instanceof InquiryStoreError) {
         if (error.code === 'NOT_FOUND') return ownerNotFound(responseHeaders);

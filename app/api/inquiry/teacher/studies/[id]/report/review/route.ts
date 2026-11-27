@@ -27,6 +27,8 @@ export async function POST(
   const reviewer = typeof body.reviewer === 'string' ? body.reviewer.trim() : '';
   const status = body.status === 'approved' || body.status === 'needs_revision' ? body.status : null;
   const comment = typeof body.comment === 'string' ? body.comment.trim() : '';
+  // Default false. Only an explicit opt-in on an approved review publishes.
+  const publishLevelToStudent = body.publishLevelToStudent === true;
   if (!reviewer || !status) {
     return Response.json(
       { errorCode: 'INVALID_REQUEST', error: '需要审核人和审核结果' },
@@ -42,6 +44,7 @@ export async function POST(
       status,
       ...(comment ? { comment } : {}),
       reviewedAt: new Date().toISOString(),
+      publishLevelToStudent,
     });
     return Response.json({ report });
   } catch (error) {

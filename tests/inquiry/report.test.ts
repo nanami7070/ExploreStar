@@ -248,6 +248,54 @@ describe('learning report', () => {
     expect(versions[1]!.status).toBe('ai_generated');
   });
 
+  it('defaults the level publication flag to false on a teacher approval', async () => {
+    const study = await completedStudy();
+    await generateInquiryReport(harness.db, { studyId: study.id, ownerId: OWNER, semantic });
+    const reviewed = await reviewInquiryReport(harness.db, {
+      studyId: study.id, reviewer: '王老师', status: 'approved',
+      reviewedAt: GENERATED_AT,
+    });
+    expect(reviewed.document.review.publishLevelToStudent).toBe(false);
+  });
+
+  it('persists an explicit level publication flag in a new immutable version', async () => {
+    const study = await completedStudy();
+    const generated = await generateInquiryReport(harness.db, {
+      studyId: study.id, ownerId: OWNER, semantic, generatedAt: GENERATED_AT,
+    });
+    const reviewed = await reviewInquiryReport(harness.db, {
+      studyId: study.id, reviewer: '王老师', status: 'approved',
+      comment: '可以继续公开等级', reviewedAt: GENERATED_AT, publishLevelToStudent: true,
+    });
+    expect(reviewed.revision).toBe(2);
+    expect(reviewed.document.review.publishLevelToStudent).toBe(true);
+    // The AI version stays byte-identical and never gains a publish flag.
+    const versionOne = await harness.db.query(
+      `SELECT document FROM inquiry_report_versions WHERE study_id = $1 AND revision = 1`,
+      [study.id],
+    );
+    const rawDocument = versionOne.rows[0]!.document;
+    const firstDocument = (typeof rawDocument === 'string'
+      ? JSON.parse(rawDocument)
+      : rawDocument) as {
+      review: { publishLevelToStudent?: boolean };
+      dimensions: { level: number | null }[];
+    };
+    expect(firstDocument.review.publishLevelToStudent).toBeUndefined();
+    expect(firstDocument.dimensions[0]!.level).toBe(generated.report.document.dimensions[0]!.level);
+  });
+
+  it('a needs_revision review never publishes levels even if asked to', async () => {
+    const study = await completedStudy();
+    await generateInquiryReport(harness.db, { studyId: study.id, ownerId: OWNER, semantic });
+    const reviewed = await reviewInquiryReport(harness.db, {
+      studyId: study.id, reviewer: '王老师', status: 'needs_revision',
+      comment: '可以进一步完善', reviewedAt: GENERATED_AT, publishLevelToStudent: true,
+    });
+    expect(reviewed.document.status).toBe('needs_revision');
+    expect(reviewed.document.review.publishLevelToStudent).toBe(false);
+  });
+
   it('keeps reports owner-scoped while teacher reads have no owner filter', async () => {
     const study = await completedStudy();
     await generateInquiryReport(harness.db, {
