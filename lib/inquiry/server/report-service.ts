@@ -1,13 +1,14 @@
 /**
  * Report generation: rules + optional semantic evaluation → report document →
- * a new immutable report version.
+ * a new immutable report version. P5-A-4 additionally archives one immutable
+ * EvaluationRun per generation and links it to the new report revision.
+ *
+ * The report document itself is byte-for-byte compatible with P4/P5-A-3.
  */
-import { evaluateInquiry } from '@/lib/inquiry/evaluation/evaluate';
-import { buildInquiryReport, REPORT_EVALUATION_VERSION } from '@/lib/inquiry/evaluation/report';
-import type { SemanticEvaluator } from '@/lib/inquiry/evaluation/semantic';
+import type { SemanticEvaluator, SemanticTrace } from '@/lib/inquiry/evaluation/semantic';
+import { generateReportWithRun } from './evaluation-service';
 import type { InquiryStudy } from './store';
-import { InquiryStoreError, loadInquiryStudy, loadInquiryStudyForTeacher } from './store';
-import { saveInquiryReport, type StoredReport } from './reports';
+import type { StoredReport } from './reports';
 import type { InquiryDb } from './db';
 
 export interface GenerateReportInput {
@@ -28,35 +29,13 @@ export async function generateInquiryReport(
   db: InquiryDb,
   input: GenerateReportInput,
 ): Promise<GenerateReportOutcome> {
-  const study = input.ownerId
-    ? await loadInquiryStudy(db, input.studyId, input.ownerId)
-    : await loadInquiryStudyForTeacher(db, input.studyId);
-  if (!study) throw new InquiryStoreError('NOT_FOUND', 'study not found');
-  if (study.state.status !== 'completed') {
-    throw new InquiryStoreError(
-      'REPORT_NOT_READY',
-      'the inquiry is not completed yet; finish all six phases before generating a report',
-    );
-  }
-
-  const bundle = await evaluateInquiry({
-    task: study.task,
-    state: study.state,
-    evaluationVersion: REPORT_EVALUATION_VERSION,
-    semantic: input.semantic ?? null,
-  });
-  const document = buildInquiryReport({
-    task: study.task,
-    state: study.state,
-    studyRevision: study.revision,
-    learnerKey: study.learnerKey,
-    generatedAt: input.generatedAt ?? new Date().toISOString(),
-    bundle,
-  });
-  const report = await saveInquiryReport(db, {
-    studyId: study.id,
+  const { outcome, report } = await generateReportWithRun(db, {
+    studyId: input.studyId,
     ...(input.ownerId ? { ownerId: input.ownerId } : {}),
-    document,
+    mode: input.semantic ? 'hybrid' : 'rule_only',
+    purpose: 'production',
+    generatedAt: input.generatedAt,
+    createSemantic: input.semantic ? (_trace: SemanticTrace) => input.semantic ?? null : undefined,
   });
-  return { report, study };
+  return { report, study: outcome.study };
 }

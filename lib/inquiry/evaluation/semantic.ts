@@ -23,6 +23,11 @@ import {
   type SemanticEvaluation,
   type SemanticDimensionResult,
 } from './types';
+import {
+  EVIDENCE_SCHEMA_VERSION,
+  SEMANTIC_OUTPUT_SCHEMA_VERSION,
+  SEMANTIC_PROMPT_VERSION,
+} from './versions';
 
 const EVALUATION_STAGE = 'inquiry-evaluation' as const;
 const DISABLED_THINKING = { mode: 'disabled' } as const;
@@ -74,6 +79,33 @@ export type SemanticEvaluator = (
   input: SemanticEvaluationInput,
 ) => Promise<SemanticEvaluation | null>;
 
+/** P5-A-4 observability: model config + validation record for one LLM call. */
+export interface SemanticTrace {
+  promptVersion: string;
+  inputSchemaVersion: string;
+  outputSchemaVersion: string;
+  modelProvider: string | null;
+  modelName: string | null;
+  modelString: string | null;
+  modelConfiguration: {
+    maxOutputTokens: number;
+    maxRetries: number;
+    timeoutMs: number;
+    thinking: string;
+    temperature: null;
+    topP: null;
+  };
+  startedAt: string;
+  finishedAt: string;
+  /** Trimmed model output; never contains credentials. */
+  rawResponse: string | null;
+  zodValid: boolean | null;
+  /** Evidence ids the model produced that were not in the whitelist. */
+  rejectedEvidenceIds: number;
+  whitelistStatus: 'accepted' | 'rejected' | 'not_run';
+  failureReason: string | null;
+}
+
 export interface SemanticPrompt {
   system: string;
   prompt: string;
@@ -122,7 +154,15 @@ export function buildSemanticPrompt(input: SemanticEvaluationInput): SemanticPro
 export function parseSemanticEvaluation(
   text: string,
   allowed: ReadonlyMap<string, EvidenceItem>,
+  trace?: Partial<SemanticTrace>,
 ): SemanticEvaluation | null {
+  if (trace) {
+    trace.rawResponse = text.trim().slice(0, 8000);
+    trace.zodValid = null;
+    trace.rejectedEvidenceIds = 0;
+    trace.whitelistStatus = 'not_run';
+    trace.failureReason = null;
+  }
   try {
     const cleaned = text
       .trim()
@@ -130,10 +170,20 @@ export function parseSemanticEvaluation(
       .replace(/\s*```$/, '');
     const start = cleaned.indexOf('{');
     const end = cleaned.lastIndexOf('}');
-    if (start < 0 || end <= start) return null;
+    if (start < 0 || end <= start) {
+      if (trace) trace.failureReason = 'no_json_object';
+      return null;
+    }
     const parsed = JSON.parse(jsonrepair(cleaned.slice(start, end + 1))) as unknown;
     const result = responseSchema.safeParse(parsed);
-    if (!result.success) return null;
+    if (!result.success) {
+      if (trace) {
+        trace.zodValid = false;
+        trace.failureReason = 'schema_invalid';
+      }
+      return null;
+    }
+    if (trace) trace.zodValid = true;
 
     const seen = new Set<string>();
     const dimensions: SemanticDimensionResult[] = [];
@@ -143,7 +193,10 @@ export function parseSemanticEvaluation(
       const refs: EvidenceRef[] = [];
       for (const id of entry.evidenceIds) {
         const item = allowed.get(id);
-        if (!item) continue;
+        if (!item) {
+          if (trace) trace.rejectedEvidenceIds = (trace.rejectedEvidenceIds ?? 0) + 1;
+          continue;
+        }
         if (refs.some((ref) => ref.id === item.id)) continue;
         refs.push({
           id: item.id,
@@ -159,6 +212,9 @@ export function parseSemanticEvaluation(
         // score through.
         status = 'insufficient_evidence';
         level = null;
+      }
+      if (trace && trace.whitelistStatus === 'not_run') {
+        trace.whitelistStatus = refs.length > 0 ? 'accepted' : 'rejected';
       }
       if (status === 'insufficient_evidence') level = null;
       dimensions.push({
@@ -176,8 +232,22 @@ export function parseSemanticEvaluation(
   }
 }
 
-export function createSemanticEvaluator(resolved: ResolvedModel): SemanticEvaluator {
+export function createSemanticEvaluator(
+  resolved: ResolvedModel,
+  /** Optional sink filled in for P5-A-4 evaluation-run archives. */
+  trace?: SemanticTrace,
+): SemanticEvaluator {
   return async function evaluate(input) {
+    if (trace) {
+      trace.promptVersion = SEMANTIC_PROMPT_VERSION;
+      trace.inputSchemaVersion = EVIDENCE_SCHEMA_VERSION;
+      trace.outputSchemaVersion = SEMANTIC_OUTPUT_SCHEMA_VERSION;
+      // Provider/model identity only — never apiKey, baseUrl or any secret.
+      trace.modelProvider = resolved.providerId ?? null;
+      trace.modelName = resolved.modelId ?? null;
+      trace.modelString = resolved.modelString ?? null;
+      trace.startedAt = new Date().toISOString();
+    }
     try {
       const { system, prompt, allowed } = buildSemanticPrompt(input);
       const result = await callLLM(
@@ -194,9 +264,47 @@ export function createSemanticEvaluator(resolved: ResolvedModel): SemanticEvalua
         DISABLED_THINKING,
         { serverManaged: resolved.serverManaged },
       );
-      return parseSemanticEvaluation(result.text, allowed);
-    } catch {
+      const parsed = parseSemanticEvaluation(result.text, allowed, trace);
+      if (trace) {
+        trace.finishedAt = new Date().toISOString();
+        if (!parsed && !trace.failureReason) trace.failureReason = 'no_usable_dimensions';
+      }
+      return parsed;
+    } catch (error) {
+      if (trace) {
+        trace.finishedAt = new Date().toISOString();
+        trace.failureReason = error instanceof Error ? error.name : 'model_call_failed';
+        trace.zodValid = null;
+      }
       return null;
     }
+  };
+}
+
+/** A blank trace object with all P5-A-4 fields initialised. */
+export function createSemanticTrace(): SemanticTrace {
+  return {
+    promptVersion: SEMANTIC_PROMPT_VERSION,
+    inputSchemaVersion: EVIDENCE_SCHEMA_VERSION,
+    outputSchemaVersion: SEMANTIC_OUTPUT_SCHEMA_VERSION,
+    modelProvider: null,
+    modelName: null,
+    modelString: null,
+    modelConfiguration: {
+      maxOutputTokens: 1800,
+      maxRetries: 0,
+      timeoutMs: 60_000,
+      thinking: 'disabled',
+      // callLLM does not pass temperature/top_p; record the truth, do not invent.
+      temperature: null,
+      topP: null,
+    },
+    startedAt: new Date().toISOString(),
+    finishedAt: new Date().toISOString(),
+    rawResponse: null,
+    zodValid: null,
+    rejectedEvidenceIds: 0,
+    whitelistStatus: 'not_run',
+    failureReason: null,
   };
 }

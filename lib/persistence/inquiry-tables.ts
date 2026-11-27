@@ -234,6 +234,72 @@ CREATE TABLE inquiry_generation_events (
   PRIMARY KEY (draft_id, seq)
 );`,
     },
+    {
+      version: 8,
+      name: 'evaluation-runs',
+      // P5-A-4: evaluation is now an auditable, repeatable run independent of
+      // reports. A frozen evidence snapshot may feed many runs; a run may be
+      // research-only (no report, no review change). Nothing here rewrites the
+      // P4 scoring logic or historical reports; legacy rows are labelled.
+      transaction: true,
+      up: `
+CREATE TABLE inquiry_evidence_snapshots (
+  id TEXT PRIMARY KEY,
+  study_id TEXT NOT NULL REFERENCES inquiry_studies(id) ON DELETE CASCADE,
+  owner_id TEXT NOT NULL,
+  study_revision INTEGER NOT NULL,
+  schema_version TEXT NOT NULL,
+  payload JSONB NOT NULL,
+  input_snapshot_hash TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX inquiry_evidence_snapshots_study_idx
+  ON inquiry_evidence_snapshots(study_id, created_at DESC);
+
+CREATE TABLE inquiry_evaluation_runs (
+  id TEXT PRIMARY KEY,
+  study_id TEXT NOT NULL REFERENCES inquiry_studies(id) ON DELETE CASCADE,
+  snapshot_id TEXT NOT NULL REFERENCES inquiry_evidence_snapshots(id) ON DELETE CASCADE,
+  owner_id TEXT NOT NULL,
+  status TEXT NOT NULL,
+  evaluation_mode TEXT NOT NULL,
+  purpose TEXT NOT NULL,
+  evaluation_version TEXT,
+  rubric_version TEXT,
+  rule_version TEXT,
+  semantic_prompt_version TEXT,
+  semantic_output_schema_version TEXT,
+  evidence_schema_version TEXT,
+  merge_strategy_version TEXT,
+  engine_version TEXT,
+  rubric_snapshot JSONB,
+  rule_definitions JSONB,
+  model_provider TEXT,
+  model_name TEXT,
+  model_string TEXT,
+  model_configuration JSONB,
+  semantic_trace JSONB,
+  rule_results JSONB,
+  semantic_results JSONB,
+  merged_results JSONB,
+  evidence_refs JSONB,
+  input_snapshot_hash TEXT NOT NULL,
+  output_snapshot_hash TEXT,
+  error_code TEXT,
+  fallback_reason TEXT,
+  started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  finished_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  report_revision INTEGER,
+  metadata_completeness TEXT NOT NULL DEFAULT 'complete'
+);
+CREATE INDEX inquiry_evaluation_runs_study_idx
+  ON inquiry_evaluation_runs(study_id, created_at DESC);
+CREATE INDEX inquiry_evaluation_runs_snapshot_idx
+  ON inquiry_evaluation_runs(snapshot_id);
+CREATE INDEX inquiry_evaluation_runs_owner_idx
+  ON inquiry_evaluation_runs(owner_id, created_at DESC);`,
+    },
   ],
 };
 

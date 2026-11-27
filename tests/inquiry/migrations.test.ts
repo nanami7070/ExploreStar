@@ -68,9 +68,11 @@ describe('inquiry store migrations', () => {
       );
       expect(tables.rows.map((row) => row.table_name)).toEqual([
         'inquiry_commands',
+        'inquiry_evaluation_runs',
         'inquiry_evaluations',
         'inquiry_events',
         'inquiry_evidence',
+        'inquiry_evidence_snapshots',
         'inquiry_experiments',
         'inquiry_generation_events',
         'inquiry_report_versions',
@@ -135,6 +137,7 @@ describe('inquiry store migrations', () => {
         { version: 5, name: 'scope-projection-keys' },
         { version: 6, name: 'task-generation' },
         { version: 7, name: 'task-generation-lifecycle' },
+        { version: 8, name: 'evaluation-runs' },
       ]);
     } finally {
       await db.close();

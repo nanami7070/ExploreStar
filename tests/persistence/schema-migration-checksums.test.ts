@@ -453,6 +453,13 @@ const SHIPPED: readonly (readonly [
     '1ff10ef5941fd090997dcecb60d70bd1f8d2b86e324f5556b9cda5ef2e7bb262',
   ],
   [
+    'inquiry',
+    8,
+    'evaluation-runs',
+    true,
+    'd732ea860e3df97c756b8c09555fb4b6279b2ed3101c1448180de20a435bf989',
+  ],
+  [
     'classroom',
     1,
     'baseline',
