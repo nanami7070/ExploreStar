@@ -1,7 +1,7 @@
 /**
  * Deterministic float/sink model for the MVP inquiry task.
  *
- * Scope (plan §3.6): a *solid, homogeneous object of fixed shape* placed in a
+ * Scope (plan §3.6): a *fixed-shape specimen with a known mean density* placed in a
  * liquid floats when its density is lower than the liquid's, sinks when it is
  * higher, and is suspended when the two are equal within tolerance. The model
  * intentionally does **not** cover:
@@ -18,15 +18,14 @@
  */
 import type { FloatSinkOutcome, TaskLiquid, TaskMaterial } from '@/lib/inquiry/domain/types';
 
-/**
- * Relative density difference treated as "about equal". 2% is wide enough to
- * make the suspend state reachable if a task later adds a near-neutral
- * material, and narrow enough that none of the MVP materials are ambiguous.
- */
-export const DENSITY_TOLERANCE = 0.02;
+// Only tolerate floating-point noise. Nearby salt levels must remain distinct.
+export const DENSITY_TOLERANCE = 1e-9;
 
 export class UnsupportedExperimentModelError extends Error {
-  constructor(readonly materialId: string, detail: string) {
+  constructor(
+    readonly materialId: string,
+    detail: string,
+  ) {
     super(detail);
     this.name = 'UnsupportedExperimentModelError';
   }
@@ -74,10 +73,7 @@ export function predictFloatSink(objectDensity: number, liquidDensity: number): 
  * Predict one trial. Rejects materials outside the MVP model's scope instead
  * of inventing a plausible-looking answer.
  */
-export function predictForMaterial(
-  material: TaskMaterial,
-  liquid: TaskLiquid,
-): DensityPrediction {
+export function predictForMaterial(material: TaskMaterial, liquid: TaskLiquid): DensityPrediction {
   if (material.kind !== 'solid') {
     throw new UnsupportedExperimentModelError(
       material.id,

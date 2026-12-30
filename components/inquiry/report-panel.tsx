@@ -105,7 +105,7 @@ export function InquiryReportPanel({
             科学探究学习报告
           </h2>
           <p className="mt-1 text-[0.8125rem] text-muted-foreground">
-            基于你这次探究的真实记录生成；老师审核后这里会显示审核结果。
+            {report ? '根据你的探究记录整理。' : '点生成学习报告，回顾你的发现。'}
           </p>
         </div>
         <ExpButton
@@ -114,11 +114,18 @@ export function InquiryReportPanel({
           onClick={generate}
           disabled={generating || loading}
         >
-          <RefreshCw className={generating ? 'h-3.5 w-3.5 animate-spin' : 'h-3.5 w-3.5'} aria-hidden />
+          <RefreshCw
+            className={generating ? 'h-3.5 w-3.5 animate-spin' : 'h-3.5 w-3.5'}
+            aria-hidden
+          />
           {generating ? '正在生成…' : report ? '重新生成报告' : '生成学习报告'}
         </ExpButton>
       </div>
-      {error ? <p className="mt-3 text-[0.875rem] text-destructive">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="mt-3 text-[0.875rem] text-destructive">
+          {error}
+        </p>
+      ) : null}
       {loading ? (
         <div className="mt-4">
           <Loading text="正在读取报告…" />
@@ -129,13 +136,14 @@ export function InquiryReportPanel({
           <StudentReportView document={report.document} stale={report.stale} />
           {versions.length > 1 ? (
             <p className="mt-4 text-[0.75rem] text-muted-foreground">
-              历史报告版本：{versions.map((version) => `r${version.revision}`).join('、')}（每次重新生成都会保留旧版本）
+              历史报告版本：{versions.map((version) => `r${version.revision}`).join('、')}
+              （每次重新生成都会保留旧版本）
             </p>
           ) : null}
         </div>
       ) : !loading ? (
         <p className="mt-4 rounded-2xl border border-dashed border-border px-4 py-6 text-center text-[0.875rem] text-muted-foreground">
-          还没有生成报告。点击上方按钮，系统会先检查你的记录，再给出六维评价。
+          报告会整理你的猜想、观察和下一次可以尝试的做法。
         </p>
       ) : null}
     </section>

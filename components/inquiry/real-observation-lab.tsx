@@ -30,7 +30,7 @@ export function RealObservationLab({
   const [note, setNote] = useState('');
 
   const records = state.collected.evidence.observations;
-  const active = records.filter((observationRecord) => !observationRecord.superseded);
+  const active = records.filter((observationRecord) => !observationRecord.superseded && !observationRecord.simulation);
   const evidencePhase = task.phases.find((phase) => phase.id === 'evidence');
   const design = state.collected['experiment-design'];
   const designSubmission = design.submissions[design.submissions.length - 1];

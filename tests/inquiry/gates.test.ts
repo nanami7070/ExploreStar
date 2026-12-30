@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import { buildGateContext, runSoftChecks } from '@/lib/inquiry/domain/gates';
 import { InquiryTransitionError } from '@/lib/inquiry/domain/types';
 import {
+  TASK,
   DESIGN,
   QUESTION,
   YES_NO_QUESTION,
@@ -11,13 +13,34 @@ import {
   startedSession,
 } from './_helpers';
 
-function softResults(driver: ReturnType<typeof startedSession>, phaseId: 'question' | 'hypothesis') {
+function softResults(
+  driver: ReturnType<typeof startedSession>,
+  phaseId: 'question' | 'hypothesis',
+) {
   return driver.state.collected[phaseId].evaluations.filter(
     (evaluation) => evaluation.kind === 'soft-check',
   );
 }
 
 describe('hard vs soft gates', () => {
+  it('keeps a specimen and source fixed when comparing liquids', () => {
+    const d = afterDesign()
+      .experiment('a', 'egg', 'water')
+      .experiment('b', 'stone-block', 'salt-water');
+    const check = () =>
+      runSoftChecks(
+        buildGateContext(
+          TASK,
+          TASK.phases.find((p) => p.id === 'evidence')!,
+          d.state.collected.evidence,
+        ),
+      ).find((c) => c.id === 'evidence.control')?.passed;
+    expect(check()).toBe(false);
+    d.experiment('c', 'egg', 'salt-water', 'real', 'float');
+    expect(check()).toBe(false);
+    d.experiment('d', 'egg', 'salt-2');
+    expect(check()).toBe(true);
+  });
   it('accepts a yes/no question as complete and only reports it as a suggestion', () => {
     const driver = startedSession().submit('q-yesno', YES_NO_QUESTION);
     // Soft checks never change the phase status or block progression.

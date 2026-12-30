@@ -17,7 +17,7 @@ test('generation: real steps → preview → confirm → refresh recovery', asyn
 
   await page.goto('/inquiry/new');
   await page.getByLabel('你想探究的问题').fill(question);
-  await page.getByRole('button', { name: '让导师理解我的问题' }).click();
+  await page.getByRole('button', { name: '向导师提问' }).click();
 
   // Understanding may ask one clarification. Answer promptly and bound the wait.
   const answerBox = page.getByLabel('回答导师的追问');

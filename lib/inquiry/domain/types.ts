@@ -35,12 +35,7 @@ export type DifficultyType = (typeof DIFFICULTY_TYPES)[number];
 /** L0 autonomous · L1 light prompt · L2 explicit hint · L3 structured support. */
 export type HintLevel = 0 | 1 | 2 | 3;
 
-export type SessionStatus =
-  | 'created'
-  | 'running'
-  | 'waiting_for_student'
-  | 'completed'
-  | 'failed';
+export type SessionStatus = 'created' | 'running' | 'waiting_for_student' | 'completed' | 'failed';
 
 export type PhaseStatus = 'pending' | 'active' | 'completed' | 'invalidated';
 
@@ -125,6 +120,8 @@ export interface PhaseConfig {
 }
 
 export interface InquiryTask {
+  generatedLab?: import('../experiments/generated').GeneratedLab;
+  simulation?: import('../experiments/dynamic').Simulation;
   id: string;
   key: string;
   name: string;
@@ -248,6 +245,11 @@ export function predictionMismatch(experiment: ExperimentRecord): boolean | null
  * what they actually saw. Nothing here is computed by a model.
  */
 export interface ObservationRecord {
+  simulation?: {
+    law: import('../experiments/dynamic').Law | 'generated';
+    settings: number[];
+    version: 1;
+  };
   id: string;
   /** 1-based order within the evidence phase. */
   trialNo: number;
@@ -457,12 +459,12 @@ export function effectiveSubmission(collected: PhaseCollected): SubmissionRecord
 export function submissionHasContent(content: SubmissionContent): boolean {
   return Boolean(
     content.text?.trim() ||
-      content.reason?.trim() ||
-      content.changedCondition?.trim() ||
-      content.keptConditions?.trim() ||
-      content.observedTarget?.trim() ||
-      content.declaration ||
-      content.safetyConfirmed ||
-      (content.materialIds && content.materialIds.length > 0),
+    content.reason?.trim() ||
+    content.changedCondition?.trim() ||
+    content.keptConditions?.trim() ||
+    content.observedTarget?.trim() ||
+    content.declaration ||
+    content.safetyConfirmed ||
+    (content.materialIds && content.materialIds.length > 0),
   );
 }

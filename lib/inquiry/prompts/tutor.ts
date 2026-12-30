@@ -1,3 +1,4 @@
+import { laws } from '../experiments/dynamic';
 /**
  * Tutor prompt construction.
  *
@@ -100,6 +101,18 @@ export function buildTutorPrompt(input: TutorPromptInput): TutorPrompt {
   const sections = [
     RULES,
     SCENARIOS,
+    task.generatedLab
+      ? '这个任务有AI生成的互动模拟，属于示意，可能存在错误。变量：' +
+        task.generatedLab.controls.map((c) => c.name).join('、') +
+        '。条件：' +
+        task.generatedLab.limit +
+        '。不可当作实测。'
+      : task.simulation
+        ? '此任务有互动模拟和真实观察两种方式。模拟不需实物，只引导学生操作界面中已有的变量：' +
+          task.simulation.order.map((i) => laws[task.simulation!.law].controls[i][0]).join('、') +
+          '。' +
+          laws[task.simulation.law].limit
+        : '',
     phaseBlock(task, phase, phaseIndex),
     dossierBlock(state),
     progressBlock(progress.attempts, hintLevel, difficulty, softFeedback),
@@ -254,11 +267,7 @@ function describeSubmission(submission: SubmissionRecord): string {
  * mismatches and superseded trials are all included so the tutor can talk
  * about the student's actual evidence history instead of only the last row.
  */
-function experimentBlock(
-  task: InquiryTask,
-  state: InquirySessionState,
-  phaseId: string,
-): string {
+function experimentBlock(task: InquiryTask, state: InquirySessionState, phaseId: string): string {
   if (phaseId !== 'evidence' && phaseId !== 'analysis' && phaseId !== 'reflection') return '';
   // Observation tasks: the tutor must see what the student really observed and
   // never invent a result.
@@ -266,13 +275,19 @@ function experimentBlock(
   if (!state.collected.evidence.experiments.length && observations.length) {
     const activeObs = observations.filter((observation) => !observation.superseded);
     const lines = [
-      '【学生已经做过的真实观察记录】（只能引用这些，不要编造新的结果）',
+      task.generatedLab
+        ? '【探究记录】标有【AI模拟】的是模型生成的示意，不属于学生实测。请核对条件，区分两类记录，不编造结果。'
+        : task.simulation
+          ? '【观察记录】标有【模拟】的是程序计算结果，其余是学生真实观察。分开讨论，不能当作相互验证。'
+          : '【学生已经做过的真实观察记录】（只能引用这些，不要编造新的结果）',
       ...(activeObs.length
-        ? activeObs.slice(-6).map(
-            (observation) =>
-              `- 第 ${observation.trialNo} 次：学生猜测「${observation.guess}」；实际观察到「${observation.observation}」` +
-              `${observation.note?.trim() ? `；备注：${observation.note.trim().slice(0, 80)}` : ''}`,
-          )
+        ? activeObs
+            .slice(-6)
+            .map(
+              (observation) =>
+                `- 第 ${observation.trialNo} 次：学生猜测「${observation.guess}」；${observation.simulation ? '模拟显示' : '实际观察到'}「${observation.observation}」` +
+                `${observation.note?.trim() ? `；备注：${observation.note.trim().slice(0, 80)}` : ''}`,
+            )
         : ['（当前还没有有效的观察记录，需要重新观察；旧记录只作历史）']),
     ];
     return lines.join('\n');
@@ -293,7 +308,7 @@ function experimentBlock(
     return (
       `- 第 ${experiment.trialNo} 次：材料 ${materialName(experiment.materialId)}，液体 ${liquidName(
         experiment.liquidId,
-      )}。学生预测：${prediction}；实际观察：${outcomeLabel(experiment.result.observed)}` +
+      )}。实验方式：${experiment.source === 'sim' ? '模拟' : '真实'}。学生预测：${prediction}；实际观察：${outcomeLabel(experiment.result.observed)}` +
       `${mismatch === true ? '（预测与观察不一致）' : ''}${note}` +
       `${superseded ? '（已被修改，不作为当前证据）' : ''}`
     );
@@ -305,6 +320,21 @@ function experimentBlock(
       ? active.slice(-6).map((experiment) => trialLine(experiment, false))
       : ['（当前还没有有效的实验记录，需要重新做实验；旧记录只作历史）']),
   ];
+  if (task.liquids.some((l) => l.id === 'salt-1')) {
+    lines.push(
+      '【对照实验提示】只用当前有效记录。盐水1到4档逐渐变浓，档位不等于勺数。不要提前给出结果。比较液体时请学生保持物体不变，模拟和真实实验分开比较。',
+    );
+    const recent = active.filter((e) => e.source === 'sim').slice(-6);
+    const last = recent[recent.length - 1];
+    const prev = recent[recent.length - 2];
+    if (last && prev && last.liquidId !== prev.liquidId) {
+      lines.push(
+        last.materialId === prev.materialId
+          ? '请学生比较两次模拟观察，说出改变的条件和依据。'
+          : '最近两次模拟同时换了物体和液体。追问怎样只改一个条件。',
+      );
+    }
+  }
   const superseded = all.filter((experiment) => experiment.superseded);
   if (superseded.length) {
     lines.push('【被修改过的历史实验】（保留供回顾，不作为当前证据）');

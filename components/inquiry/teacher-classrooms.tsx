@@ -218,9 +218,7 @@ export function TeacherClassrooms({
         setError(body.error ?? '重置访问码没有成功。');
         return;
       }
-      setIssued([
-        { studentNumber: learner.studentNumber, accessCode: body.accessCode ?? '' },
-      ]);
+      setIssued([{ studentNumber: learner.studentNumber, accessCode: body.accessCode ?? '' }]);
       setNotice('新访问码只显示这一次；旧访问码已作废，该学生的登录也会同时退出。');
       void loadLearners(expandedId ?? '');
     } catch {
@@ -262,9 +260,9 @@ export function TeacherClassrooms({
     <section className="mt-7">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-bold">课堂管理</h2>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
           <input
-            className="h-10 rounded-xl border-[1.5px] border-input bg-card px-3 text-[0.8125rem]"
+            className="h-11 min-w-0 max-w-full flex-1 rounded-xl border-[1.5px] border-input bg-card px-3 text-[0.8125rem]"
             value={newName}
             onChange={(event) => setNewName(event.target.value)}
             placeholder="班级名称，例如：三年级 2 班"
@@ -279,8 +277,16 @@ export function TeacherClassrooms({
         </div>
       </div>
 
-      {error ? <div className="exp-note exp-note-danger mt-3 text-[0.8125rem]">{error}</div> : null}
-      {notice ? <div className="exp-note exp-note-success mt-3 text-[0.8125rem]">{notice}</div> : null}
+      {error ? (
+        <div role="alert" className="exp-note exp-note-danger mt-3 text-[0.8125rem]">
+          {error}
+        </div>
+      ) : null}
+      {notice ? (
+        <div role="status" className="exp-note exp-note-success mt-3 text-[0.8125rem]">
+          {notice}
+        </div>
+      ) : null}
 
       {classrooms === null ? (
         <div className="mt-3">
@@ -293,7 +299,7 @@ export function TeacherClassrooms({
           <EmptyState
             icon={School}
             title="还没有班级"
-            hint="输入班级名称创建第一个班级，系统会生成班级码和学生访问码。"
+            hint="输入班级名称创建第一个班级，创建后可添加学生并领取访问码。"
           />
         </div>
       ) : null}
@@ -302,29 +308,31 @@ export function TeacherClassrooms({
         <ul className="mt-3 space-y-2">
           {classrooms.map((classroom) => (
             <li key={classroom.id} className="exp-card overflow-hidden">
-              <button
-                type="button"
-                className="flex w-full flex-wrap items-center gap-3 px-4 py-3 text-left"
-                onClick={() => toggle(classroom)}
-                aria-expanded={expandedId === classroom.id}
-                data-testid={`classroom-row-${classroom.id}`}
-              >
-                {expandedId === classroom.id ? (
-                  <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-                ) : (
-                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-                )}
-                <span className="min-w-0 flex-1">
-                  <span className="flex flex-wrap items-center gap-2">
-                    <span className="text-[0.9375rem] font-bold">{classroom.displayName}</span>
-                    <span className="font-mono text-[0.8125rem] font-semibold text-primary">
-                      {classroom.code}
+              <div className="flex flex-wrap items-center gap-2 p-3">
+                <button
+                  type="button"
+                  className="flex min-h-11 min-w-0 flex-1 basis-44 cursor-pointer items-center gap-2 rounded-xl p-1 text-left hover:bg-muted"
+                  onClick={() => toggle(classroom)}
+                  aria-expanded={expandedId === classroom.id}
+                  data-testid={`classroom-row-${classroom.id}`}
+                >
+                  {expandedId === classroom.id ? (
+                    <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                  ) : (
+                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                  )}
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-2">
+                      <span className="text-[0.9375rem] font-bold">{classroom.displayName}</span>
+                      <span className="font-mono text-[0.8125rem] font-semibold text-primary">
+                        {classroom.code}
+                      </span>
+                    </span>
+                    <span className="text-[0.75rem] text-muted-foreground">
+                      学生 {classroom.learnerCount} 人
                     </span>
                   </span>
-                  <span className="text-[0.75rem] text-muted-foreground">
-                    学生 {classroom.learnerCount} 人
-                  </span>
-                </span>
+                </button>
                 {selectedClassroomId === classroom.id ? (
                   <ExpPill tone="info">记录已筛选</ExpPill>
                 ) : null}
@@ -333,15 +341,13 @@ export function TeacherClassrooms({
                   variant="outline"
                   onClick={(event) => {
                     event.stopPropagation();
-                    onSelectClassroom(
-                      selectedClassroomId === classroom.id ? null : classroom.id,
-                    );
+                    onSelectClassroom(selectedClassroomId === classroom.id ? null : classroom.id);
                   }}
                   data-testid={`classroom-filter-${classroom.id}`}
                 >
                   {selectedClassroomId === classroom.id ? '显示全部记录' : '只看这个班'}
                 </ExpButton>
-              </button>
+              </div>
 
               {expandedId === classroom.id ? (
                 <div className="border-t border-border px-4 py-3">
@@ -474,7 +480,7 @@ export function TeacherClassrooms({
 
       <p className="mt-3 flex items-start gap-1.5 text-[0.75rem] text-muted-foreground">
         <KeyRound className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-        当前教师端使用单一共享口令（INQUIRY_TEACHER_TOKEN），适合原型试用；正式学校部署需要教师账号、角色与审计机制。
+        试用版使用共享教师口令。请妥善保管，使用后退出教师端。
       </p>
     </section>
   );

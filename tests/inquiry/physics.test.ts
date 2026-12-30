@@ -9,7 +9,8 @@ import {
 import type { TaskMaterial } from '@/lib/inquiry/domain/types';
 import { FLOAT_SINK_TASK } from '@/lib/inquiry/tasks/float-sink';
 
-const material = (id: string) => FLOAT_SINK_TASK.materials.find((candidate) => candidate.id === id)!;
+const material = (id: string) =>
+  FLOAT_SINK_TASK.materials.find((candidate) => candidate.id === id)!;
 const liquid = (id: string) => FLOAT_SINK_TASK.liquids.find((candidate) => candidate.id === id)!;
 
 describe('float/sink density model', () => {
@@ -28,6 +29,18 @@ describe('float/sink density model', () => {
         expect(predictForMaterial(material(materialId), liquid(liquidId)).outcome).toBe(outcome);
       }
     }
+  });
+
+  it('covers all eight specimens at five calibrated densities', () => {
+    const liquids = ['water', 'salt-1', 'salt-2', 'salt-3', 'salt-water'].map(liquid);
+    expect(liquids.map((l) => l.density)).toEqual([1, 1.03, 1.05, 1.08, 1.1]);
+    const results = (id: string) => liquids.map((l) => predictForMaterial(material(id), l).outcome);
+    expect(results('egg')).toEqual(['sink', 'sink', 'suspend', 'float', 'float']);
+    expect(results('potato')).toEqual(['sink', 'sink', 'sink', 'suspend', 'float']);
+    for (const id of ['wood-block', 'plastic-block', 'wax-block'])
+      expect(results(id)).toEqual(Array(5).fill('float'));
+    for (const id of ['stone-block', 'iron-nail', 'clay-ball'])
+      expect(results(id)).toEqual(Array(5).fill('sink'));
   });
 
   it('treats densities within tolerance as suspended', () => {

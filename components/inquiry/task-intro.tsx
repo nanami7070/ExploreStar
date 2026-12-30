@@ -110,9 +110,9 @@ export function TaskIntro({ taskKey }: { taskKey: string }) {
                     <ExpPill tone="info">适合 {task.grade} 年级</ExpPill>
                     {task.draft ? <ExpPill tone="warn">试测版 · 尚未完成教研审核</ExpPill> : null}
                   </div>
-                  <h1 className="mt-2 text-2xl font-bold leading-snug sm:text-3xl">{task.name}</h1>
+                  <h1 className="mt-2 text-balance text-2xl font-bold leading-snug sm:text-3xl">{task.name}</h1>
                   <p className="mt-2 text-[0.9375rem] leading-6 text-muted-foreground">
-                    跟着下面的步骤，当一次真正的小科学家。
+                    先猜一猜，再动手验证。
                   </p>
                 </div>
               </div>
@@ -195,7 +195,7 @@ export function TaskIntro({ taskKey }: { taskKey: string }) {
             <section className="exp-card p-6 sm:p-8">
               <h2 className="text-lg font-bold">探究地图</h2>
               <p className="mt-1 text-[0.8125rem] text-muted-foreground">
-                六步走完，你就是完成了一次完整科学探究的小科学家。
+                完成六步后，回头看看你的猜想和发现。
               </p>
               <ol className="mt-4 space-y-2.5">
                 {taskConfig?.phases.map((phase, index) => {

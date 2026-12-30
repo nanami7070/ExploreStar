@@ -88,6 +88,9 @@ export function InquiryWorkbench({ studyId }: { studyId: string }) {
   const { task, state, revision, status } = snapshot;
   const completed = status === 'completed';
   const currentPhaseId = state.position.phaseId;
+  const lab =
+    currentPhaseId === 'evidence' &&
+    !!(task.phases[state.position.phaseIndex]?.experiment || task.generatedLab || task.simulation);
 
   const revertPhase = (phaseIndex: number) => {
     const target = task.phases[phaseIndex];
@@ -102,9 +105,9 @@ export function InquiryWorkbench({ studyId }: { studyId: string }) {
 
   return (
     <ExploreShell wide>
-      <main className="mx-auto max-w-[1400px] px-4 pb-6 pt-4">
+      <main className="exp-workspace mx-auto max-w-[1400px] px-4 pb-6 pt-4">
         {/* 头部 */}
-        <header className="flex flex-wrap items-center justify-between gap-3">
+        <header className={lab ? 'hidden' : 'flex flex-wrap items-center justify-between gap-3'}>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <Link
@@ -116,9 +119,11 @@ export function InquiryWorkbench({ studyId }: { studyId: string }) {
               </Link>
               {task.published ? null : <ExpPill tone="warn">试测版 · 尚未完成教研审核</ExpPill>}
             </div>
-            <h1 className="mt-0.5 truncate text-xl font-bold sm:text-2xl">{task.name}</h1>
+            <h1 className="mt-0.5 text-balance break-words text-xl font-bold sm:text-2xl">
+              {task.name}
+            </h1>
             <p className="text-[0.8125rem] text-muted-foreground">
-              适合 {task.grade} 年级 · 跟着六步探究地图，完成你的科学发现
+              适合 {task.grade} 年级 · 点已完成的步骤回顾记录
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -130,12 +135,12 @@ export function InquiryWorkbench({ studyId }: { studyId: string }) {
         </header>
 
         {/* 平板/手机：标签切换 + 横向进度条 */}
-        <div className="mt-3 xl:hidden">
-          <div className="flex gap-2" role="tablist" aria-label="工作台区域">
+        <div className={lab ? '' : 'mt-3 xl:hidden'}>
+          <div className="flex gap-2 xl:hidden" role="group" aria-label="工作台区域">
             <TabButton
               active={tab === 'activity'}
               icon={ClipboardCheck}
-              label="探究活动"
+              label={completed ? '学习报告' : '探究活动'}
               onClick={() => setTab('activity')}
             />
             <TabButton
@@ -146,30 +151,37 @@ export function InquiryWorkbench({ studyId }: { studyId: string }) {
               onClick={() => setTab('tutor')}
             />
           </div>
-          <div className="mt-3">
-            <PhaseStepper task={task} state={state} disabled={busy || completed} onInspect={inspectPhase} />
+          <div className={lab ? 'mt-1' : 'mt-3'}>
+            <PhaseStepper task={task} state={state} disabled={busy} onInspect={inspectPhase} />
           </div>
         </div>
 
         {/* 完成横幅 */}
-        {completed ? (
+        {completed && tab === 'activity' ? (
           <div className="exp-congrats mt-4 flex flex-wrap items-center gap-4 px-5 py-4">
             <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-card/80">
               <PartyPopper className="h-6 w-6 text-[var(--exp-sun)]" aria-hidden />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-[1.0625rem] font-bold">太棒了，你走完了六个探究阶段！</p>
+              <p className="text-[1.0625rem] font-bold">六步探究完成啦！</p>
               <p className="text-[0.875rem] leading-6 text-muted-foreground">
-                问题、假设、实验设计和每一次实验，都是你亲手完成的。下方可以生成你的学习报告。
+                看看实验结果和你的猜想一样吗？
               </p>
             </div>
           </div>
         ) : null}
 
         {/* 三栏主体：单一实例，CSS 响应式（xl 三栏 / 以下标签切换） */}
-        <div className="mt-4 grid items-start gap-4 xl:grid-cols-[270px_minmax(0,1fr)_390px]">
-          <div className="hidden xl:block">
-            <div className="sticky top-[4.5rem] max-h-[calc(100dvh-6rem)]">
+        <div
+          className={cn(
+            'grid items-start gap-4',
+            lab
+              ? 'xl:grid-cols-[minmax(0,1fr)_340px]'
+              : 'mt-4 xl:grid-cols-[270px_minmax(0,1fr)_390px]',
+          )}
+        >
+          <div className={lab ? 'hidden' : 'hidden xl:block'}>
+            <div className="sticky top-[4.5rem] max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-3xl">
               <PhaseSidebar task={task} state={state} onInspect={inspectPhase} />
             </div>
           </div>
@@ -181,13 +193,14 @@ export function InquiryWorkbench({ studyId }: { studyId: string }) {
                 <InquiryReportPanel studyId={studyId} completed={completed} />
               </div>
             ) : null}
-            <PhasePanel task={task} state={state} busy={busy || completed} onAct={act} />
+            {!completed && <PhasePanel task={task} state={state} busy={busy} onAct={act} />}
           </div>
 
           {/* 右栏：导师 */}
           <div className={cn('min-w-0', tab !== 'tutor' && 'hidden xl:block')}>
-            <div className="sticky top-[4.5rem] max-h-[calc(100dvh-6rem)]">
+            <div className="sticky top-[4.5rem] max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-3xl">
               <TutorChat
+                completed={completed}
                 conversation={state.conversation}
                 streaming={streaming}
                 streamingText={streamingText}
@@ -197,14 +210,17 @@ export function InquiryWorkbench({ studyId }: { studyId: string }) {
                 canRetry={pending !== null && !streaming}
                 onSend={send}
                 onRetry={retrySend}
-                onHelp={() => void act({ action: 'requestHint', explicit: true })}
+                onHelp={() => {
+                  setTab('activity');
+                  void act({ action: 'requestHint', explicit: true });
+                }}
               />
             </div>
           </div>
         </div>
 
         {/* 技术信息下移到此，学生区不再展示 */}
-        <p className="mt-6 text-center text-[0.6875rem] text-muted-foreground/70">
+        <p className="mt-6 text-center text-xs text-muted-foreground">
           探知星 · 探究记录版本 r{revision}
         </p>
       </main>
@@ -242,13 +258,12 @@ function TabButton({
   return (
     <button
       type="button"
-      role="tab"
-      aria-selected={active}
+      aria-pressed={active}
       onClick={onClick}
       className={cn(
         'flex min-h-11 flex-1 items-center justify-center gap-2 rounded-2xl border-2 text-[0.9375rem] font-semibold transition-colors',
         active
-          ? 'border-primary bg-card text-primary shadow-[var(--exp-shadow-sm)]'
+          ? 'border-primary bg-primary text-primary-foreground'
           : 'border-border bg-card/60 text-muted-foreground',
       )}
     >

@@ -7,12 +7,14 @@
  */
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Compass, FlaskConical, Lightbulb, Sparkles } from 'lucide-react';
+import { ArrowRight, Compass, FlaskConical, School, Sparkles } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
+import { MyStudies } from './my-studies';
 import { ExploreShell } from './exp-shell';
+import { QuestionIdeas, questionHint } from './question-ideas';
 import { TankScene, TelescopeMascot } from './exp-icons';
-import { EmptyState, ExpButton, ExpPill, Loading, PHASE_META } from './exp-ui';
+import { EmptyState, ExpButton, ExpPill, Loading } from './exp-ui';
 import { forgetStudy, readRecentStudies, type RecentStudy } from './recent-studies';
 import {
   ClassroomBadge,
@@ -33,6 +35,7 @@ interface TaskCard {
 
 interface ContinueInfo extends RecentStudy {
   ok: boolean;
+  removed?: boolean;
   phaseIndex: number;
   phaseTitle: string;
   status: string;
@@ -48,15 +51,6 @@ interface PendingGeneration {
   updatedAt: string;
 }
 
-/** 灵感问题:只是打开思路,点击后填入输入框。 */
-const INSPIRATION = [
-  '为什么彩虹有不同的颜色？',
-  '植物为什么向着太阳生长？',
-  '怎样让纸飞机飞得更远？',
-  '冰块为什么会融化？',
-  '为什么有些物体能浮在水面上？',
-];
-
 const QUESTION_LIMIT = 300;
 
 export function InquiryHome() {
@@ -65,6 +59,7 @@ export function InquiryHome() {
   const [tasks, setTasks] = useState<TaskCard[] | null>(null);
   const [continues, setContinues] = useState<ContinueInfo[]>([]);
   const [pendingGenerations, setPendingGenerations] = useState<PendingGeneration[]>([]);
+  const [reload, setReload] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const identity = useClassroomIdentity();
@@ -86,13 +81,13 @@ export function InquiryHome() {
         const body = (await response.json()) as { tasks: TaskCard[] };
         if (!cancelled) setTasks(body.tasks);
       } catch {
-        if (!cancelled) setError('暂时无法读取示例任务，不影响你自己提问。');
+        if (!cancelled) setError('示例任务暂时没加载出来。');
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [identity.status]);
+  }, [identity.status, reload]);
 
   // 未确认的生成方案：刷新/换设备后仍能从这里继续，不用重新提问。
   useEffect(() => {
@@ -105,8 +100,8 @@ export function InquiryHome() {
         const body = (await response.json()) as { generations?: PendingGeneration[] };
         if (!cancelled) {
           setPendingGenerations(
-            (body.generations ?? []).filter(
-              (item) => item.status !== 'confirmed' && !item.hasDefinition ? true : item.status === 'ready',
+            (body.generations ?? []).filter((item) =>
+              item.status !== 'confirmed' && !item.hasDefinition ? true : item.status === 'ready',
             ),
           );
         }
@@ -117,7 +112,7 @@ export function InquiryHome() {
     return () => {
       cancelled = true;
     };
-  }, [identity.status]);
+  }, [identity.status, reload]);
 
   // 「继续探究」以服务端「我的探究」为准：课堂学生换浏览器/设备也能恢复。
   // 本机 localStorage 索引只作为补充（旧条目逐个快照校验，404 即删除）。
@@ -127,32 +122,17 @@ export function InquiryHome() {
     (async () => {
       const byId = new Map<string, ContinueInfo>();
       try {
-        const response = await fetch('/api/inquiry/studies', { cache: 'no-store' });
+        const response = await fetch('/api/inquiry/studies?view=home', { cache: 'no-store' });
         if (response.status === 401) {
           const body = (await response.json().catch(() => null)) as unknown;
           redirectToJoinIfUnauthorized(401, body);
           return;
         }
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const body = (await response.json()) as {
-          studies: {
-            studyId: string;
-            status: string;
-            state: { position: { phaseIndex: number } };
-            task: { key: string; name: string; phases: { title: string }[] };
-          }[];
-        };
-        for (const study of body.studies) {
-          byId.set(study.studyId, {
-            studyId: study.studyId,
-            taskKey: study.task.key,
-            taskName: study.task.name,
-            updatedAt: '',
-            ok: true,
-            phaseIndex: study.state.position.phaseIndex,
-            phaseTitle: study.task.phases[study.state.position.phaseIndex]?.title ?? '',
-            status: study.status,
-          });
+        const body = (await response.json()) as { cards: ContinueInfo[] };
+        if (Array.isArray(body.cards)) {
+          if (!cancelled) setContinues(body.cards);
+          return;
         }
       } catch {
         // 服务端列表不可用时退回本机索引。
@@ -201,7 +181,7 @@ export function InquiryHome() {
     return () => {
       cancelled = true;
     };
-  }, [identity.status]);
+  }, [identity.status, reload]);
 
   const trimmed = question.trim();
   const canStart = trimmed.length >= 4;
@@ -214,39 +194,51 @@ export function InquiryHome() {
     router.push(`/inquiry/new?q=${encodeURIComponent(trimmed)}`);
   };
 
-  const continueList = continues.filter((info) => info.status !== 'completed');
-  const finishedList = continues.filter((info) => info.status === 'completed');
   const presets = tasks ?? [];
 
   return (
     <ExploreShell>
       <main className="mx-auto max-w-5xl px-4 pb-4 pt-8">
         {/* 欢迎 + 提问区 */}
-        <section className="exp-fade-up relative overflow-hidden rounded-3xl border border-border bg-card p-6 shadow-[var(--exp-shadow-sm)] sm:p-8">
-          <div className="relative z-10">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[0.8125rem] font-semibold tracking-wide text-primary">
-                探知星 ExploreStar
+        <section className="exp-welcome exp-fade-up overflow-hidden rounded-3xl border border-border bg-card shadow-[var(--exp-shadow)]">
+          <div className="exp-horizon">
+            <div className="relative z-10">
+              <h1 className="text-2xl font-bold leading-tight sm:text-4xl">
+                {identity.status === 'signed-in' ? '继续你的探究吧！' : '你好，小科学家！'}
+              </h1>
+              <p className="mt-2 text-base leading-7">
+                从一个问题出发，和 AI 导师一起做实验、找答案。
               </p>
               {identity.status === 'signed-in' ? (
                 <ClassroomBadge identity={identity.identity} />
+              ) : identity.status === 'anonymous' ? (
+                <Link href="/inquiry/join" className="exp-class-link">
+                  <School size={19} aria-hidden />
+                  加入我的科学课堂 <ArrowRight size={17} aria-hidden />
+                </Link>
               ) : null}
             </div>
-            <h1 className="mt-1 text-3xl font-bold leading-tight sm:text-4xl">
-              {identity.status === 'signed-in' ? '继续你的探究吧！' : '你好，小科学家！'}
-            </h1>
-            <p className="mt-3 max-w-2xl text-[1rem] leading-7 text-muted-foreground">
-              从生活中的好奇开始，提出你的问题，AI 探究导师会陪你把它变成一次真正的科学探究。
-            </p>
-            {identity.status === 'anonymous' ? (
-              <p className="mt-2 text-[0.875rem] text-muted-foreground">
-                你还没有加入课堂。
-                <Link href="/inquiry/join" className="ml-1 font-medium text-primary hover:underline">
-                  加入我的科学课堂 →
-                </Link>
-              </p>
-            ) : null}
-
+            <div className="exp-lookout" aria-hidden="true">
+              <svg viewBox="0 0 400 200" fill="none">
+                <circle cx="245" cy="109" r="83" fill="#fff2bc" />
+                <path d="M50 200Q138 105 225 156T400 113V200" fill="#99d9ce" />
+                <path d="M0 200Q125 150 199 184Q327 116 400 156V200" fill="#65b9a0" />
+                <path
+                  d="M92 94a15 15 0 0 1 15-15 24 24 0 0 1 47 1 16 16 0 0 1 16 14Z M310 60a14 14 0 0 1 14-14 19 19 0 0 1 37 0 14 14 0 0 1 14 14Z"
+                  fill="white"
+                />
+                <path
+                  d="M52 114Q136 27 253 35"
+                  stroke="#529990"
+                  strokeWidth="2"
+                  strokeDasharray="4 8"
+                  strokeLinecap="round"
+                />
+              </svg>
+              <TelescopeMascot size={158} />
+            </div>
+          </div>
+          <div className="p-4 sm:p-7">
             {pendingGenerations.length > 0 ? (
               <div className="mt-5 rounded-3xl border border-primary/30 bg-background p-4 sm:p-5">
                 <p className="flex items-center gap-1.5 text-[0.9375rem] font-bold">
@@ -278,15 +270,13 @@ export function InquiryHome() {
               </div>
             ) : null}
 
-            <div className="mt-6 rounded-3xl border-2 border-primary/30 bg-background p-4 shadow-[var(--exp-shadow-sm)] sm:p-5">
-              <label htmlFor="inquiry-question" className="text-lg font-bold">
+            <div className="exp-ask">
+              <label htmlFor="inquiry-question" className="text-xl font-bold">
                 今天，你想探究什么？
               </label>
-              <p className="mt-0.5 text-[0.8125rem] text-muted-foreground">
-                一个科学问题、一个观察到的现象、一个想验证的猜想，都可以。
-              </p>
               <textarea
                 id="inquiry-question"
+                aria-describedby="question-hint"
                 ref={inputRef}
                 className="exp-textarea mt-3 text-[1.0625rem] leading-8"
                 style={{ minHeight: 110 }}
@@ -295,15 +285,19 @@ export function InquiryHome() {
                 maxLength={QUESTION_LIMIT}
                 placeholder="例如：为什么有些东西能浮在水面上？"
                 onKeyDown={(event) => {
-                  if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+                  if (
+                    !event.nativeEvent.isComposing &&
+                    event.key === 'Enter' &&
+                    (event.metaKey || event.ctrlKey)
+                  ) {
                     event.preventDefault();
                     start();
                   }
                 }}
               />
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[0.75rem] text-muted-foreground">
-                  {question.length > 0 ? `${question.length} / ${QUESTION_LIMIT}` : '写完后点右边的按钮'}
+              <div className="exp-question-actions mt-3">
+                <span id="question-hint" className="text-sm text-muted-foreground" role="status">
+                  {questionHint(question, QUESTION_LIMIT)}
                 </span>
                 <ExpButton size="lg" onClick={start} disabled={!canStart} className="px-8">
                   <Compass className="h-5 w-5" aria-hidden />
@@ -313,88 +307,25 @@ export function InquiryHome() {
               </div>
             </div>
 
-            {/* 灵感问题 */}
-            <div className="mt-4">
-              <p className="flex items-center gap-1.5 text-[0.8125rem] font-semibold text-muted-foreground">
-                <Lightbulb className="h-4 w-4 text-[var(--exp-sun)]" aria-hidden />
-                没有头绪？点一个试试（会填入上面的输入框）
-              </p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {INSPIRATION.map((idea) => (
-                  <button
-                    key={idea}
-                    type="button"
-                    className="exp-prompt-chip"
-                    onClick={() => {
-                      setQuestion(idea);
-                      inputRef.current?.focus();
-                    }}
-                  >
-                    {idea}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-          <div className="pointer-events-none absolute -right-2 bottom-0 hidden opacity-80 lg:block">
-            <TelescopeMascot size={120} />
+            <QuestionIdeas
+              onPick={(idea) => {
+                setQuestion(idea);
+                inputRef.current?.focus();
+              }}
+            />
           </div>
         </section>
 
         {/* 我的探究 */}
-        {(continueList.length > 0 || finishedList.length > 0) && (
-          <section className="mt-8">
-            <h2 className="flex items-center gap-2 text-lg font-bold">
-              <Sparkles className="h-5 w-5 text-[var(--exp-sun)]" aria-hidden />
-              我的探究
-            </h2>
-            {continueList.length > 0 ? (
-              <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-                {continueList.map((info) => (
-                  <li key={info.studyId}>
-                    <Link
-                      href={`/inquiry/study/${info.studyId}`}
-                      className="exp-card exp-card-hover flex h-full items-center gap-3 p-4"
-                    >
-                      <span
-                        className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-white"
-                        style={{
-                          background: `linear-gradient(135deg, ${PHASE_META.question.color}, #3fa5a0)`,
-                        }}
-                      >
-                        <span className="text-[0.8125rem] font-bold">
-                          {Math.min(info.phaseIndex + 1, 6)}/6
-                        </span>
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[0.9375rem] font-semibold">
-                          {info.taskName}
-                        </span>
-                        <span className="block text-[0.8125rem] text-muted-foreground">
-                          正在「{info.phaseTitle}」
-                        </span>
-                      </span>
-                      <span className="exp-pill exp-pill-success shrink-0">继续探究</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            {finishedList.length > 0 ? (
-              <div className="mt-3 flex flex-wrap gap-2">
-                {finishedList.map((info) => (
-                  <Link
-                    key={info.studyId}
-                    href={`/inquiry/study/${info.studyId}`}
-                    className="exp-pill exp-pill-neutral hover:bg-muted"
-                  >
-                    ✓ 已完成：{info.taskName} · 查看报告
-                  </Link>
-                ))}
-              </div>
-            ) : null}
-          </section>
-        )}
+        <MyStudies
+          items={continues}
+          onChange={(id, removed) => {
+            if (removed) forgetStudy(id);
+            setContinues((list) =>
+              list.map((item) => (item.studyId === id ? { ...item, removed } : item)),
+            );
+          }}
+        />
 
         {/* 示例探究任务（弱化） */}
         <section className="mt-8">
@@ -404,10 +335,23 @@ export function InquiryHome() {
               示例探究任务
             </h2>
             <span className="text-[0.8125rem] text-muted-foreground">
-              想先看看完整的探究长什么样，可以从这个任务开始
+              跟着示例，试一试完整的探究过程。
             </span>
           </div>
-          {error ? <p className="mt-2 text-[0.875rem] text-muted-foreground">{error}</p> : null}
+          {error ? (
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <p role="status">{error}</p>
+              <ExpButton
+                variant="outline"
+                onClick={() => {
+                  setError(null);
+                  setReload((count) => count + 1);
+                }}
+              >
+                重新加载
+              </ExpButton>
+            </div>
+          ) : null}
           {tasks === null && !error ? (
             <div className="mt-3">
               <Loading text="正在读取示例任务…" />

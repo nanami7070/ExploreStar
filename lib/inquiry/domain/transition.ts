@@ -12,15 +12,16 @@
  * only `completePhase`/`revertPhase` change position, and only the student's
  * explicit submissions advance the record.
  */
+import { calculate, validSettings } from '../experiments/dynamic';
+import { generatedTrial } from '../experiments/generated';
 import type { InquiryEvent } from './events';
 import { buildGateContext, runHardChecks, runSoftChecks } from './gates';
-import {
-  computeScaffold,
-  nextConsecutive,
-  softFailStreak,
-} from './scaffolding';
+import { computeScaffold, nextConsecutive, softFailStreak } from './scaffolding';
 import { createInquirySessionState, foldInquiryEvents } from './state';
-import { predictForMaterial, UnsupportedExperimentModelError } from '@/lib/inquiry/experiments/physics';
+import {
+  predictForMaterial,
+  UnsupportedExperimentModelError,
+} from '@/lib/inquiry/experiments/physics';
 import {
   PHASE_IDS,
   InquiryTransitionError,
@@ -81,10 +82,7 @@ function ensurePhaseActive(state: InquirySessionState): void {
  * the new revision or an explicit `confirmSubmission` of the old one — data
  * corrected upstream should not be re-approved silently.
  */
-function submissionReadyForCompletion(
-  progress: PhaseProgress,
-  collected: PhaseCollected,
-): boolean {
+function submissionReadyForCompletion(progress: PhaseProgress, collected: PhaseCollected): boolean {
   // Evidence is gated by its experiment records, not by a free-text note; a
   // stale note must not block a phase that never needed one.
   if (progress.phaseId === 'evidence') return true;
@@ -158,11 +156,13 @@ export function submitSubmission(
       phaseRevision: progress.revision,
       submission,
     },
-    ...evaluations.map((evaluation): InquiryEvent => ({
-      type: 'evaluation.recorded',
-      phaseId: progress.phaseId,
-      evaluation,
-    })),
+    ...evaluations.map(
+      (evaluation): InquiryEvent => ({
+        type: 'evaluation.recorded',
+        phaseId: progress.phaseId,
+        evaluation,
+      }),
+    ),
   ]);
 }
 
@@ -172,10 +172,7 @@ export interface HintInput {
   classifiedType?: DifficultyType | null;
 }
 
-export function requestHint(
-  state: InquirySessionState,
-  input: HintInput,
-): InquiryTransition {
+export function requestHint(state: InquirySessionState, input: HintInput): InquiryTransition {
   ensurePhaseActive(state);
   const progress = currentPhaseProgress(state);
   const consecutive = nextConsecutive(progress.hint.consecutive, input.classifiedType ?? null);
@@ -239,7 +236,8 @@ export function confirmSubmission(
       `phase ${progress.phaseId} has no earlier submission to confirm`,
     );
   }
-  const submissionId = input.submissionId ?? collected.submissions[collected.submissions.length - 1]!.id;
+  const submissionId =
+    input.submissionId ?? collected.submissions[collected.submissions.length - 1]!.id;
   if (!collected.submissions.some((submission) => submission.id === submissionId)) {
     throw new InquiryTransitionError(
       'UNKNOWN_SUBMISSION',
@@ -298,9 +296,7 @@ export function recordSafetyFlag(
 ): InquiryTransition {
   ensureActive(state);
   const progress = currentPhaseProgress(state);
-  return build(state, [
-    { type: 'safety.flagged', phaseId: progress.phaseId, kind: input.kind },
-  ]);
+  return build(state, [{ type: 'safety.flagged', phaseId: progress.phaseId, kind: input.kind }]);
 }
 
 export interface ChatMessageInput {
@@ -363,6 +359,7 @@ export interface RecordExperimentInput {
 
 /** A real-world observation for tasks without a simulation model. */
 export interface RecordObservationInput {
+  settings?: number[];
   observationId: string;
   /** The student's guess before observing. */
   guess: string;
@@ -422,7 +419,7 @@ export function recordExperiment(
   ) {
     throw new InquiryTransitionError(
       'UNSUPPORTED_MATERIAL',
-      'this material or liquid is not part of the task\'s simulation model',
+      "this material or liquid is not part of the task's simulation model",
     );
   }
 
@@ -568,9 +565,29 @@ export function recordObservation(
     return { state, events: [] };
   }
   const guess = input.guess?.trim();
-  const observation = input.observation?.trim();
+  const simulation = task.simulation;
+  let observation = input.observation?.trim();
+  if (task.generatedLab && input.settings !== undefined) {
+    const trial = generatedTrial(task.generatedLab, input.settings);
+    if (!trial || !task.generatedLab.predictions.includes(guess))
+      throw new InquiryTransitionError(
+        'INVALID_OBSERVATION_PAYLOAD',
+        'invalid generated experiment trial',
+      );
+    observation = trial.record;
+  } else if (input.settings !== undefined) {
+    if (!simulation || !validSettings(simulation.law, input.settings))
+      throw new InquiryTransitionError(
+        'INVALID_OBSERVATION_PAYLOAD',
+        'invalid simulation conditions',
+      );
+    observation = calculate(simulation.law, input.settings).record;
+  }
   if (!guess) {
-    throw new InquiryTransitionError('INVALID_OBSERVATION_PAYLOAD', 'a guess is required before observing');
+    throw new InquiryTransitionError(
+      'INVALID_OBSERVATION_PAYLOAD',
+      'a guess is required before observing',
+    );
   }
   if (guess.length > GUESS_LIMIT) {
     throw new InquiryTransitionError(
@@ -606,6 +623,15 @@ export function recordObservation(
       observation: {
         id: input.observationId,
         trialNo: collected.observations.length + 1,
+        ...((simulation || task.generatedLab) && input.settings
+          ? {
+              simulation: {
+                law: task.generatedLab ? ('generated' as const) : simulation!.law,
+                settings: [...input.settings],
+                version: 1 as const,
+              },
+            }
+          : {}),
         guess,
         observation,
         ...(note ? { note } : {}),
@@ -623,10 +649,7 @@ export function recordObservation(
  * Complete the current phase. Only hard checks block; soft-check results have
  * already been recorded as feedback by `submitSubmission`.
  */
-export function completePhase(
-  task: InquiryTask,
-  state: InquirySessionState,
-): InquiryTransition {
+export function completePhase(task: InquiryTask, state: InquirySessionState): InquiryTransition {
   ensurePhaseActive(state);
   const progress = currentPhaseProgress(state);
   const phase = currentPhaseConfig(task, state);
@@ -659,19 +682,21 @@ export function completePhase(
   );
   const softEvaluationEvents: InquiryEvent[] = hasRevisionSoftChecks
     ? []
-    : runSoftChecks(gateContext).map((result): InquiryEvent => ({
-        type: 'evaluation.recorded',
-        phaseId: progress.phaseId,
-        evaluation: {
-          id: `complete:${progress.phaseId}:r${progress.revision}:${result.id}`,
+    : runSoftChecks(gateContext).map(
+        (result): InquiryEvent => ({
+          type: 'evaluation.recorded',
           phaseId: progress.phaseId,
-          phaseRevision: progress.revision,
-          kind: 'soft-check',
-          verdict: { checkId: result.id, passed: result.passed, detail: result.detail },
-          submissionId: null,
-          superseded: false,
-        },
-      }));
+          evaluation: {
+            id: `complete:${progress.phaseId}:r${progress.revision}:${result.id}`,
+            phaseId: progress.phaseId,
+            phaseRevision: progress.revision,
+            kind: 'soft-check',
+            verdict: { checkId: result.id, passed: result.passed, detail: result.detail },
+            submissionId: null,
+            superseded: false,
+          },
+        }),
+      );
 
   const events: InquiryEvent[] = [
     ...softEvaluationEvents,

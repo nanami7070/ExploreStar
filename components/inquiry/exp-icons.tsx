@@ -42,7 +42,12 @@ export function TelescopeMascot({ size = 96 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 96 96" fill="none" aria-hidden>
       {/* 支架腿 */}
-      <path d="M38 66 L48 82 M52 66 L48 82" stroke="#B9946B" strokeWidth="3.4" strokeLinecap="round" />
+      <path
+        d="M38 66 L48 82 M52 66 L48 82"
+        stroke="#B9946B"
+        strokeWidth="3.4"
+        strokeLinecap="round"
+      />
       {/* 镜筒 */}
       <g transform="rotate(-18 48 58)">
         <rect x="20" y="50" width="46" height="17" rx="8.5" fill="#5498C8" />
@@ -54,7 +59,12 @@ export function TelescopeMascot({ size = 96 }: { size?: number }) {
         <circle cx="31.4" cy="57.6" r="2" fill="#24301F" />
         <circle cx="30.8" cy="57" r="0.9" fill="#fff" />
         {/* 微笑 */}
-        <path d="M24.5 63.5c1.6 1.2 4.4 1.2 6 0" stroke="#24301F" strokeWidth="1.3" strokeLinecap="round" />
+        <path
+          d="M24.5 63.5c1.6 1.2 4.4 1.2 6 0"
+          stroke="#24301F"
+          strokeWidth="1.3"
+          strokeLinecap="round"
+        />
       </g>
       {/* 举起的星星 */}
       <path
@@ -81,13 +91,31 @@ export function TankScene({ size = 120 }: { size?: number }) {
       <rect x="24" y="95" width="8" height="14" rx="2" fill="#C4A173" />
       <rect x="88" y="95" width="8" height="14" rx="2" fill="#C4A173" />
       {/* 清水箱 */}
-      <rect x="14" y="34" width="42" height="52" rx="6" fill="#E7F2FA" stroke="#5498C8" strokeWidth="2" />
+      <rect
+        x="14"
+        y="34"
+        width="42"
+        height="52"
+        rx="6"
+        fill="#E7F2FA"
+        stroke="#5498C8"
+        strokeWidth="2"
+      />
       <rect x="14" y="48" width="42" height="38" rx="6" fill="#A9D4EE" opacity="0.85" />
       {/* 清水里漂着木块 */}
       <rect x="27" y="40" width="16" height="9" rx="2.5" fill="#C98F5A" />
       <rect x="27" y="40" width="16" height="3" rx="1.5" fill="#E0AE7E" />
       {/* 盐水箱 */}
-      <rect x="64" y="34" width="42" height="52" rx="6" fill="#FCF3DC" stroke="#E0A63C" strokeWidth="2" />
+      <rect
+        x="64"
+        y="34"
+        width="42"
+        height="52"
+        rx="6"
+        fill="#FCF3DC"
+        stroke="#E0A63C"
+        strokeWidth="2"
+      />
       <rect x="64" y="48" width="42" height="38" rx="6" fill="#F3DCA0" opacity="0.8" />
       {/* 盐水里漂着蜡块 */}
       <rect x="78" y="41" width="14" height="8" rx="2.5" fill="#F0B98C" />
@@ -114,7 +142,10 @@ export function TankScene({ size = 120 }: { size?: number }) {
 /* 材料图形（按材料 id 映射颜色与形状）                                */
 /* ------------------------------------------------------------------ */
 
-const MATERIAL_STYLES: Record<string, { fill: string; stroke: string; shape: 'block' | 'nail' | 'ball' }> = {
+const MATERIAL_STYLES: Record<
+  string,
+  { fill: string; stroke: string; shape: 'block' | 'nail' | 'ball' }
+> = {
   'wood-block': { fill: '#C98F5A', stroke: '#A06B3C', shape: 'block' },
   'plastic-block': { fill: '#8FC1E3', stroke: '#5E96BE', shape: 'block' },
   'wax-block': { fill: '#F0B98C', stroke: '#CF9260', shape: 'block' },
@@ -124,23 +155,74 @@ const MATERIAL_STYLES: Record<string, { fill: string; stroke: string; shape: 'bl
 };
 
 export function MaterialGlyph({ materialId, size = 34 }: { materialId: string; size?: number }) {
-  const style = MATERIAL_STYLES[materialId] ?? { fill: '#A8AFB4', stroke: '#7C8287', shape: 'block' as const };
+  if (materialId === 'egg' || materialId === 'potato')
+    return (
+      <svg width={size} height={size} viewBox="0 0 34 34" aria-hidden>
+        {materialId === 'egg' ? (
+          <>
+            <path
+              d="M17 2C10 2 5 16 5 21a12 11 0 0 0 24 0C29 16 24 2 17 2Z"
+              fill="#fff1d5"
+              stroke="#b67b48"
+              strokeWidth="1.6"
+            />
+            <path d="M11 16Q12 11 15 9" stroke="white" strokeWidth="3" strokeLinecap="round" />
+          </>
+        ) : (
+          <>
+            <path
+              d="M4 10l19-6 8 7-2 16-19 3-7-6Z"
+              fill="#e6ad55"
+              stroke="#99652b"
+              strokeWidth="1.5"
+            />
+            <path d="M5 10l18-5 7 6-19 5Z" fill="#ffe198" />
+            <path d="M11 16l19-5-2 15-17 3Z" fill="#f8ce78" />
+          </>
+        )}
+      </svg>
+    );
+  const style = MATERIAL_STYLES[materialId] ?? {
+    fill: '#A8AFB4',
+    stroke: '#7C8287',
+    shape: 'block' as const,
+  };
   return (
     <svg width={size} height={size} viewBox="0 0 34 34" fill="none" aria-hidden>
       {style.shape === 'nail' ? (
         <>
-          <rect x="6" y="13" width="17" height="7" rx="2" fill={style.fill} stroke={style.stroke} strokeWidth="1.4" />
+          <rect
+            x="6"
+            y="13"
+            width="17"
+            height="7"
+            rx="2"
+            fill={style.fill}
+            stroke={style.stroke}
+            strokeWidth="1.4"
+          />
           <path d="M23 12 L29 17 L23 22 Z" fill={style.stroke} />
         </>
       ) : style.shape === 'ball' ? (
         <circle cx="17" cy="17" r="11" fill={style.fill} stroke={style.stroke} strokeWidth="1.6" />
       ) : (
         <>
-          <rect x="6" y="9" width="22" height="16" rx="4" fill={style.fill} stroke={style.stroke} strokeWidth="1.6" />
+          <rect
+            x="6"
+            y="9"
+            width="22"
+            height="16"
+            rx="4"
+            fill={style.fill}
+            stroke={style.stroke}
+            strokeWidth="1.6"
+          />
           <rect x="6" y="9" width="22" height="5" rx="2.5" fill="#ffffff" opacity="0.35" />
         </>
       )}
-      {style.shape === 'ball' ? <circle cx="13.4" cy="13.4" r="2.6" fill="#fff" opacity="0.4" /> : null}
+      {style.shape === 'ball' ? (
+        <circle cx="13.4" cy="13.4" r="2.6" fill="#fff" opacity="0.4" />
+      ) : null}
     </svg>
   );
 }
@@ -149,7 +231,13 @@ export function MaterialGlyph({ materialId, size = 34 }: { materialId: string; s
 /* 预测结果图形：浮起 / 悬浮 / 沉底                                    */
 /* ------------------------------------------------------------------ */
 
-export function OutcomeGlyph({ outcome, size = 44 }: { outcome: 'float' | 'sink' | 'suspend'; size?: number }) {
+export function OutcomeGlyph({
+  outcome,
+  size = 44,
+}: {
+  outcome: 'float' | 'sink' | 'suspend';
+  size?: number;
+}) {
   const h = 48;
   const w = 40;
   const waterTop = 22;
@@ -170,7 +258,16 @@ export function OutcomeGlyph({ outcome, size = 44 }: { outcome: 'float' | 'sink'
         opacity="0.85"
       />
       {/* 物体 */}
-      <rect x="12" y={itemY} width="16" height="9" rx="2.5" fill="#C98F5A" stroke="#A06B3C" strokeWidth="1.2" />
+      <rect
+        x="12"
+        y={itemY}
+        width="16"
+        height="9"
+        rx="2.5"
+        fill="#C98F5A"
+        stroke="#A06B3C"
+        strokeWidth="1.2"
+      />
       <rect x="12" y={itemY} width="16" height="3" rx="1.5" fill="#E0AE7E" />
       {/* 水面线 */}
       <path d={`M7 ${waterTop} H33`} stroke="#5498C8" strokeWidth="1.6" strokeLinecap="round" />
@@ -180,7 +277,7 @@ export function OutcomeGlyph({ outcome, size = 44 }: { outcome: 'float' | 'sink'
 
 /** 液体图形：清水 / 盐水 */
 export function LiquidGlyph({ liquidId, size = 30 }: { liquidId: string; size?: number }) {
-  const isSalt = liquidId === 'salt-water';
+  const isSalt = liquidId.startsWith('salt-');
   return (
     <svg width={size} height={size} viewBox="0 0 30 30" fill="none" aria-hidden>
       <path
@@ -189,9 +286,7 @@ export function LiquidGlyph({ liquidId, size = 30 }: { liquidId: string; size?: 
         stroke={isSalt ? '#E0A63C' : '#5498C8'}
         strokeWidth="1.6"
       />
-      {isSalt ? (
-        <circle cx="13" cy="14" r="1" fill="#D9A63C" />
-      ) : null}
+      {isSalt ? <circle cx="13" cy="14" r="1" fill="#D9A63C" /> : null}
     </svg>
   );
 }

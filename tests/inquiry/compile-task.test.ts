@@ -4,11 +4,7 @@ import { compileTask } from '@/lib/inquiry/generation/compile-task';
 import { parseTaskDefinitionDraft } from '@/lib/inquiry/generation/task-schema';
 import { PHASE_IDS } from '@/lib/inquiry/domain/types';
 
-import {
-  fakeSimulationDraft,
-  floatSinkDraft,
-  observationDraft,
-} from './_generation-fixtures';
+import { fakeSimulationDraft, floatSinkDraft, observationDraft } from './_generation-fixtures';
 
 describe('compileTask', () => {
   it('keeps the canonical six phases in order', () => {
@@ -58,12 +54,12 @@ describe('compileTask', () => {
     expect(evidence.experiment).toEqual({
       model: 'density-compare',
       materialIds: ['wood-block', 'stone-block', 'iron-nail'],
-      liquidIds: ['water', 'salt-water'],
+      liquidIds: ['water', 'salt-water', 'salt-1', 'salt-2', 'salt-3'],
     });
     expect(evidence.hardChecks).toEqual(['evidence.min-records']);
     const wood = task.materials.find((material) => material.id === 'wood-block')!;
     expect(wood.density).toBe(0.5);
-    expect(task.liquids).toHaveLength(2);
+    expect(task.liquids).toHaveLength(5);
   });
 
   it('a simulation claim with non-catalog materials is downgraded to observation', () => {

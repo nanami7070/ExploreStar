@@ -24,7 +24,8 @@ export function ClassroomJoin() {
   const [error, setError] = useState<string | null>(null);
   const [joining, setJoining] = useState(false);
 
-  const canSubmit = classCode.trim() !== '' && studentNumber.trim() !== '' && accessCode.trim() !== '';
+  const canSubmit =
+    classCode.trim() !== '' && studentNumber.trim() !== '' && accessCode.trim() !== '';
 
   const join = async () => {
     if (!canSubmit || joining) return;
@@ -40,9 +41,10 @@ export function ClassroomJoin() {
           accessCode: accessCode.trim(),
         }),
       });
-      const body = (await response.json().catch(() => null)) as
-        | { error?: string; identity?: { classroomName: string } }
-        | null;
+      const body = (await response.json().catch(() => null)) as {
+        error?: string;
+        identity?: { classroomName: string };
+      } | null;
       if (response.ok && body?.identity) {
         router.replace('/inquiry');
         router.refresh();
@@ -85,7 +87,7 @@ export function ClassroomJoin() {
                 班级码
               </label>
               <p className="mt-0.5 text-[0.8125rem] text-muted-foreground">
-                卡片上 6 个字母或数字的组合，例如 <span className="font-semibold">ABC-123</span>
+                卡片上 6 个字母或数字的组合，例如 <span className="font-semibold">ABC-235</span>
               </p>
               <input
                 id="classroom-code"
@@ -96,7 +98,7 @@ export function ClassroomJoin() {
                 autoCapitalize="characters"
                 spellCheck={false}
                 maxLength={8}
-                placeholder="ABC-123"
+                placeholder="ABC-235"
                 data-testid="join-classcode"
               />
             </div>
@@ -129,7 +131,7 @@ export function ClassroomJoin() {
               </label>
               <p className="mt-0.5 text-[0.8125rem] text-muted-foreground">
                 你自己的 8 位访问码，例如 <span className="font-semibold">K7M2-PQ5X</span>
-                。要保管好，别人不知道你的访问码
+                。请不要告诉别人。
               </p>
               <input
                 id="access-code"
@@ -175,9 +177,9 @@ export function ClassroomJoin() {
           </form>
 
           <p className="mt-5 text-center text-[0.8125rem] text-muted-foreground">
-            不用填真名，也不用注册账号。忘记了怎么办？
-            <Link href="/teacher" className="ml-1 font-medium text-primary hover:underline">
-              请老师帮忙
+            找不到卡片？请老师帮你查一下。
+            <Link href="/inquiry" className="ml-1 font-medium text-primary hover:underline">
+              返回首页
             </Link>
           </p>
         </section>

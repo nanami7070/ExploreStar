@@ -13,30 +13,30 @@
 /* ------------------------------------------------------------------ */
 .explore-theme {
   /* 主色板：自然绿 + 浅蓝 + 米白 */
-  --background: #f6f9f3;
-  --foreground: #24301f;
+  --background: #f4f9f8;
+  --foreground: #19373b;
   --card: #ffffff;
-  --card-foreground: #24301f;
+  --card-foreground: #19373b;
   --popover: #ffffff;
-  --popover-foreground: #24301f;
-  --primary: #3e8e5e;
-  --primary-hover: #357c52;
+  --popover-foreground: #19373b;
+  --primary: #087361;
+  --primary-hover: #065848;
   --primary-soft: #e3f1e7;
   --primary-foreground: #ffffff;
   --secondary: #eaf3e8;
   --secondary-foreground: #2c4a33;
   --muted: #f1f5ec;
-  --muted-foreground: #66755c;
+  --muted-foreground: #496369;
   --accent: #e7f2fa;
   --accent-foreground: #26465e;
-  --destructive: #d05545;
+  --destructive: #ae372e;
   --destructive-soft: #fbeae6;
-  --border: #dde8d4;
-  --input: #d5e2ca;
-  --ring: #7fbe93;
+  --border: #d3e5e2;
+  --input: #819b98;
+  --ring: #076958;
 
   /* 辅助色：浅蓝 / 柔和橙黄（提示与发现反馈） */
-  --exp-sky: #5498c8;
+  --exp-sky: #26668b;
   --exp-sky-soft: #e7f2fa;
   --exp-sun: #e8a23a;
   --exp-sun-soft: #fcf3dc;
@@ -64,8 +64,8 @@
 
   /* 字号：学生正文 16px 起，教师端组件内自行调小 */
   font-size: 16px;
-  --exp-font-display: 'Inter Variable', 'PingFang SC', 'Microsoft YaHei', ui-sans-serif, system-ui,
-    sans-serif;
+  --exp-font-display:
+    'Inter Variable', 'PingFang SC', 'Microsoft YaHei', ui-sans-serif, system-ui, sans-serif;
 }
 
 .explore-theme.dark {
@@ -106,13 +106,13 @@
 }
 
 /* 背景装饰：极淡的网格纸质感，只在学生端壳层使用 */
-.explore-theme .exp-sky {
-  background-color: #eef4ea;
+.explore-theme.exp-sky {
+  background-color: var(--background);
   background-image:
     radial-gradient(circle at 20% 0%, rgb(63 142 94 / 0.06), transparent 42%),
     radial-gradient(circle at 92% 8%, rgb(84 152 200 / 0.07), transparent 40%);
 }
-.explore-theme.dark .exp-sky {
+.explore-theme.dark.exp-sky {
   background-color: #18221a;
 }
 
@@ -222,7 +222,7 @@
 }
 
 .explore-theme .exp-btn-sm {
-  min-height: 38px;
+  min-height: 44px;
   padding: 0.4rem 0.9rem;
   font-size: 0.875rem;
   border-radius: var(--radius);
@@ -247,11 +247,13 @@
   font-size: 1rem;
   line-height: 1.6;
   color: var(--foreground);
-  transition: border-color 140ms ease, box-shadow 140ms ease;
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease;
 }
 .explore-theme .exp-input::placeholder,
 .explore-theme .exp-textarea::placeholder {
-  color: color-mix(in srgb, var(--muted-foreground) 75%, transparent);
+  color: var(--muted-foreground);
 }
 .explore-theme .exp-input:focus,
 .explore-theme .exp-textarea:focus {
@@ -296,7 +298,10 @@
   font-weight: 500;
   cursor: pointer;
   user-select: none;
-  transition: border-color 130ms ease, background-color 130ms ease, transform 100ms ease;
+  transition:
+    border-color 130ms ease,
+    background-color 130ms ease,
+    transform 100ms ease;
 }
 .explore-theme .exp-chip:hover {
   border-color: var(--ring);
@@ -457,7 +462,7 @@
   overflow: hidden;
   border-radius: calc(var(--radius) + 4px);
   border: 2px solid color-mix(in srgb, var(--exp-sky) 45%, var(--border));
-  background: linear-gradient(180deg, var(--exp-sky-soft) 0%, #dcecf7 26%, #cfE7f6 100%);
+  background: linear-gradient(180deg, var(--exp-sky-soft) 0%, #dcecf7 26%, #cfe7f6 100%);
 }
 .explore-theme.dark .exp-tank {
   background: linear-gradient(180deg, #1d2f3e 0%, #234052 26%, #1c3547 100%);
@@ -594,12 +599,14 @@
 /* 引导问题芯片（导师快捷提问）                                        */
 /* ------------------------------------------------------------------ */
 .explore-theme .exp-prompt-chip {
+  min-height: 44px;
+  text-align: start;
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
   padding: 0.3rem 0.75rem;
   border-radius: 999px;
-  border: 1.5px dashed color-mix(in srgb, var(--primary) 40%, transparent);
+  border: 1px solid color-mix(in srgb, var(--primary) 35%, transparent);
   background: var(--primary-soft);
   color: var(--primary);
   font-size: 0.8125rem;
@@ -710,5 +717,326 @@
   .explore-theme .exp-typing-dot {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+.explore-theme.exp-teacher {
+  --primary: #215785;
+  --primary-hover: #184365;
+  --primary-soft: #e5f1fc;
+  --background: #f3f7fb;
+  --border: #d7e1ed;
+  --ring: #24588b;
+}
+.explore-theme .exp-topbar a,
+.explore-theme .exp-class-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.explore-theme .exp-topbar nav a {
+  font-size: 0.94rem;
+  color: var(--primary);
+  font-weight: 600;
+}
+.explore-theme .exp-topbar nav a:hover {
+  background: var(--primary-soft);
+}
+.explore-theme .exp-horizon {
+  position: relative;
+  background: linear-gradient(110deg, #e1f7ee, #d9f1ff);
+  color: #143f40;
+  padding: 1.65rem 32% 1.4rem 1.75rem;
+  overflow: hidden;
+}
+.exp-horizon h1 {
+  letter-spacing: 0.02em;
+}
+.exp-horizon .exp-lookout {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 38%;
+  pointer-events: none;
+}
+.exp-lookout svg:first-child {
+  width: 100%;
+  display: block;
+}
+.exp-lookout svg:last-child {
+  position: absolute;
+  right: 18%;
+  bottom: 3%;
+  width: 43%;
+  height: auto;
+}
+.exp-class-link {
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+  color: #075d51;
+  background: #ffffffd9;
+  padding: 0.45rem 0.95rem;
+  border: 1px solid #adcec7;
+  border-radius: 2rem;
+  font-weight: 600;
+}
+.exp-class-link:hover {
+  background: white;
+  border-color: currentColor;
+}
+.exp-welcome .exp-ask:not(:first-child) {
+  margin-top: 1.5rem;
+}
+.explore-theme .exp-question-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.exp-ideas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+.exp-ideas .exp-idea {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  cursor: pointer;
+  padding: 0.65rem 0.85rem;
+  min-height: 48px;
+  line-height: 1.5;
+  text-align: left;
+  border-radius: 1rem;
+  border: 1px solid var(--border);
+  color: var(--foreground);
+  background: var(--background);
+  font-size: 0.96rem;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
+.exp-idea svg {
+  flex: none;
+  color: #8160b9;
+}
+.exp-idea:nth-child(2) svg {
+  color: #258351;
+}
+.exp-idea:nth-child(3) svg {
+  color: #ae531b;
+}
+.exp-idea:nth-child(4) svg {
+  color: #13759f;
+}
+.exp-idea:nth-child(5) svg {
+  color: #02766f;
+}
+.exp-ideas .exp-idea:hover {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+.explore-theme :is(a, button, input, textarea, select):focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 3px;
+  scroll-margin-top: 5rem;
+}
+.explore-theme .exp-btn-primary:disabled {
+  background: #e0eae8;
+  color: #46605b;
+  box-shadow: none;
+  opacity: 1;
+}
+@media (max-width: 640px) {
+  .explore-theme .exp-horizon {
+    padding: 1.25rem 1rem 0.85rem;
+  }
+  .exp-horizon .exp-lookout {
+    width: 33%;
+    max-width: 130px;
+  }
+  .exp-horizon p {
+    max-width: 76%;
+    font-size: 0.94rem;
+  }
+  .exp-ideas .exp-idea,
+  .exp-question-actions .exp-btn {
+    width: 100%;
+  }
+  .exp-question-actions .exp-btn {
+    justify-content: center;
+  }
+  .exp-ideas {
+    gap: 0.5rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .explore-theme *,
+  .explore-theme *::before,
+  .explore-theme *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* 探究活动、报告与班级列表共用的阅读和操作尺寸 */
+.exp-workspace {
+  --muted: #eff6f5;
+  --primary-soft: #e4f5ef;
+  overflow-wrap: anywhere;
+}
+.exp-workspace .exp-phase-actions .exp-btn,
+.exp-workspace .exp-prompt-chip {
+  font-size: 0.9375rem;
+}
+.exp-workspace .exp-prompt-chip svg {
+  flex: none;
+}
+.exp-workspace .exp-bubble {
+  font-size: 1rem;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.exp-workspace .exp-bubble-student {
+  background: var(--primary);
+  color: white;
+}
+.exp-workspace .exp-bubble-tutor {
+  background: var(--primary-soft);
+  color: var(--foreground);
+}
+.exp-workspace [role='log'] {
+  overscroll-behavior: contain;
+}
+.exp-workspace [role='log'] + div {
+  min-width: 0;
+}
+.exp-workspace [data-testid='report-view'] > header {
+  background: linear-gradient(115deg, #e0f6ed, #e6f5ff);
+  box-shadow: none;
+}
+.exp-workspace [data-testid='report-view'] h2 {
+  text-wrap: balance;
+}
+.exp-workspace [data-testid='report-view'] h3 {
+  font-size: 1.125rem;
+}
+.exp-workspace .exp-journey {
+  border-block: 1px solid var(--border);
+  padding-bottom: 0.25rem;
+}
+.exp-workspace .exp-journey summary {
+  min-height: 48px;
+}
+.exp-teacher main {
+  overflow-wrap: anywhere;
+}
+.exp-teacher main :is(select, input:not([type='checkbox'], [type='radio'])) {
+  min-height: 44px;
+  max-width: 100%;
+  font-size: 0.9375rem;
+}
+.exp-teacher main :is(button, a, select):not(:disabled) {
+  cursor: pointer;
+}
+.exp-teacher .exp-study-row:hover {
+  background: var(--background);
+}
+.exp-teacher .exp-study-row a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+.exp-teacher .exp-stats > div:last-child {
+  grid-column: 1/-1;
+}
+@media (min-width: 1024px) {
+  .exp-teacher .exp-stats > div:last-child {
+    grid-column: auto;
+  }
+}
+@media (max-width: 640px) {
+  .exp-workspace .exp-phase-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .exp-workspace .exp-phase-actions button {
+    min-height: 48px;
+  }
+  .exp-workspace [data-testid='student-report'] {
+    padding: 0.9rem;
+  }
+  .exp-workspace [data-testid='report-view'] > .exp-card {
+    padding: 0.875rem;
+  }
+  .exp-teacher .exp-filters {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .exp-teacher .exp-filters > div {
+    grid-column: 1/-1;
+  }
+  .exp-teacher .exp-study-row > div:first-child {
+    flex-basis: 100%;
+  }
+  .exp-teacher .exp-stats > div {
+    padding: 0.75rem;
+    gap: 0.5rem;
+  }
+  .exp-teacher main :is(input, select) {
+    font-size: 1rem;
+  }
+}
+
+@media (max-width: 1023px) {
+  .exp-workspace .exp-steps {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 5px;
+    overflow: visible;
+    padding-block: 6px;
+  }
+  .exp-steps button {
+    width: 100%;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0;
+    border-radius: 0.875rem;
+  }
+  .exp-steps button > span:not(.exp-step-number),
+  .exp-steps button > svg {
+    display: none;
+  }
+  .exp-steps .exp-step-number {
+    display: block;
+    font-size: 1rem;
+    font-weight: 700;
+  }
+  .exp-steps button[aria-current='step'] {
+    background: var(--primary);
+    color: white;
+    animation: none;
+  }
+  .exp-steps button:enabled {
+    background: var(--primary-soft);
+    color: var(--primary);
+  }
+  .exp-steps button[data-status='invalidated'] {
+    background: var(--destructive-soft);
+    color: var(--destructive);
+  }
+  .exp-steps button[data-status='invalidated'] .exp-step-number::after {
+    content: '!';
+  }
+  .exp-steps button[data-status='completed'] .exp-step-number::after {
+    content: '✓';
+    font-size: 0.75rem;
+  }
+  .exp-steps button:disabled:not([aria-current]) {
+    color: var(--muted-foreground);
   }
 }

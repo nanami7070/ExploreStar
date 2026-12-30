@@ -64,6 +64,8 @@ export interface ReportExperiment {
 
 /** A real-world observation record (tasks without a simulation model). */
 export interface ReportObservation {
+  simulated?: boolean;
+  aiGenerated?: boolean;
   id: string;
   trialNo: number;
   guess: string;
@@ -95,7 +97,12 @@ export interface InquiryReportDocument {
   question: { original?: string; current?: string };
   hypotheses: { submissions: ReportHypothesis[]; currentId: string | null };
   design: {
-    active?: { materials: string[]; changedCondition?: string; keptConditions?: string; observedTarget?: string };
+    active?: {
+      materials: string[];
+      changedCondition?: string;
+      keptConditions?: string;
+      observedTarget?: string;
+    };
     history: { id: string; phaseRevision: number; active: boolean; summary: string }[];
   };
   experiments: { active: ReportExperiment[]; superseded: ReportExperiment[] };
@@ -161,6 +168,8 @@ function outcomeLabel(outcome: string | undefined): string | undefined {
 function reportObservation(observation: ObservationRecord, active: boolean): ReportObservation {
   return {
     id: observation.id,
+    ...(observation.simulation ? { simulated: true } : {}),
+    ...(observation.simulation?.law === 'generated' ? { aiGenerated: true } : {}),
     trialNo: observation.trialNo,
     guess: observation.guess,
     observation: observation.observation,
@@ -170,7 +179,11 @@ function reportObservation(observation: ObservationRecord, active: boolean): Rep
   };
 }
 
-function reportExperiment(task: InquiryTask, experiment: ExperimentRecord, active: boolean): ReportExperiment {
+function reportExperiment(
+  task: InquiryTask,
+  experiment: ExperimentRecord,
+  active: boolean,
+): ReportExperiment {
   return {
     id: experiment.id,
     trialNo: experiment.trialNo,
@@ -199,10 +212,7 @@ function submissionHistory(
   }));
 }
 
-function buildTimeline(
-  task: InquiryTask,
-  state: InquirySessionState,
-): ReportTimelineItem[] {
+function buildTimeline(task: InquiryTask, state: InquirySessionState): ReportTimelineItem[] {
   const items: ReportTimelineItem[] = [];
   for (const phaseId of PHASE_ORDER) {
     const current = currentRevisionSubmission(state, phaseId);
@@ -340,8 +350,7 @@ export function buildInquiryReport(input: BuildReportInput): InquiryReportDocume
     hypothesisRevised:
       state.phases[1]!.revision > 0 || state.collected.hypothesis.submissions.length > 1,
     designRevised:
-      state.phases[2]!.revision > 0 ||
-      state.collected['experiment-design'].submissions.length > 1,
+      state.phases[2]!.revision > 0 || state.collected['experiment-design'].submissions.length > 1,
     evidenceRepeated: active.length > 1 || mismatchRetried,
     conclusionRevised:
       state.phases[4]!.revision > 0 || state.collected.analysis.submissions.length > 1,

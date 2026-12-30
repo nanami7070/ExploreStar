@@ -23,4 +23,10 @@ export type InquiryStudyAction =
       note?: string;
     }
   // Real-world observation record for tasks without a simulation model.
-  | { action: 'recordObservation'; guess: string; observation: string; note?: string };
+  | {
+      action: 'recordObservation';
+      settings?: number[];
+      guess: string;
+      observation: string;
+      note?: string;
+    };

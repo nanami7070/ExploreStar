@@ -22,11 +22,18 @@ export const MATERIAL_CATALOG: readonly TaskMaterial[] = [
     hazard: '铁钉尖锐，请小心取放，不要对着眼睛',
   },
   { id: 'clay-ball', name: '实心橡皮泥团', density: 1.3, kind: 'solid' },
+  // Nominal mean densities for these particular specimens, not universal constants.
+  { id: 'egg', name: '鸡蛋', density: 1.05, kind: 'solid' },
+  { id: 'potato', name: '马铃薯块', density: 1.08, kind: 'solid' },
 ] as const;
 
 export const LIQUID_CATALOG: readonly TaskLiquid[] = [
   { id: 'water', name: '清水', density: 1.0 },
-  { id: 'salt-water', name: '盐水', density: 1.1 },
+  // Keep both original ids and the original salt-water calibration.
+  { id: 'salt-water', name: '盐水（4档）', density: 1.1 },
+  { id: 'salt-1', name: '盐水（1档）', density: 1.03 },
+  { id: 'salt-2', name: '盐水（2档）', density: 1.05 },
+  { id: 'salt-3', name: '盐水（3档）', density: 1.08 },
 ] as const;
 
 export const MATERIAL_CATALOG_IDS: readonly string[] = MATERIAL_CATALOG.map((m) => m.id);

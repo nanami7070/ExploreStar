@@ -1,0 +1,352 @@
+/* The lab adapts to the activity column, independently of the chat sidebar. */
+.ds-lab {
+  container-type: inline-size;
+  display: grid;
+  gap: 10px;
+  color: var(--foreground);
+}
+.ds-lab summary {
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--primary);
+  font-weight: 600;
+}
+.ds-lab button:not(:disabled),
+.ds-lab label {
+  cursor: pointer;
+}
+.ds-lab button:disabled {
+  opacity: 0.62;
+  cursor: default;
+}
+.ds-lab label:focus-within,
+.ds-lab button:focus-visible {
+  outline: 3px solid #1983bb;
+  outline-offset: 2px;
+}
+.ds-book,
+.ds-modes,
+.ds-salt,
+.ds-option,
+.ds-buddy,
+.ds-run {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.ds-book,
+.ds-modes {
+  border-radius: 14px;
+  background: var(--muted);
+  padding: 4px;
+  font-weight: 700;
+  font-size: 14px;
+}
+.ds-book {
+  padding: 9px 12px;
+  color: #195844;
+  background: #e0f4e7;
+}
+.ds-modes label {
+  padding: 6px 12px;
+  border-radius: 11px;
+}
+.ds-shelf,
+.ds-options,
+.ds-bench,
+.ds-controls {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.ds-shelf {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+.ds-object,
+.ds-option {
+  position: relative;
+  border: 2px solid var(--border);
+  border-radius: 15px;
+  font-size: 14px;
+  font-weight: 650;
+  padding: 5px 2px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.ds-object {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  user-select: none;
+}
+.ds-object:hover,
+.ds-tank:hover,
+.ds-option:hover {
+  border-color: #7ac99e;
+}
+.ds-on,
+.ds-tank[aria-pressed='true'] {
+  background: #eefbf2;
+  border-color: #368559;
+  color: #155535;
+}
+.ds-bench {
+  grid-template-columns: minmax(0, 1.38fr) minmax(310px, 1fr);
+  gap: 16px;
+}
+.ds-buddy {
+  background: #fff7de;
+  border-radius: 18px;
+  color: #573d16;
+  padding: 6px 12px 10px;
+  gap: 10px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.ds-options {
+  grid-template-columns: repeat(3, 1fr);
+}
+.ds-option {
+  flex-direction: column;
+  gap: 1px;
+}
+.ds-controls {
+  align-content: center;
+  gap: 12px;
+}
+.ds-run {
+  min-height: 48px;
+  border-radius: 15px;
+  background: var(--primary);
+  color: white;
+  font-weight: 750;
+  font-size: 17px;
+  box-shadow: 0 3px 0 #15492e;
+}
+.ds-run:disabled {
+  background: #ebf0ea;
+  color: #465e50;
+  box-shadow: none;
+}
+.ds-run:not(:disabled):hover {
+  background: var(--primary-hover);
+}
+.ds-salt {
+  margin-top: 8px;
+  gap: 7px;
+  font-size: 14px;
+}
+.ds-salt button {
+  flex: 1;
+  max-width: 65px;
+  min-height: 44px;
+  font-weight: bold;
+  border-radius: 12px;
+  background: #e2f3fe;
+  color: #195b81;
+}
+.ds-salt button[aria-pressed='true'] {
+  background: #146c96;
+  color: white;
+}
+.ds-dialog {
+  margin: auto;
+  max-height: 90dvh;
+  width: min(640px, 95vw);
+  padding: 20px;
+  border-radius: 22px;
+  background: var(--card);
+  color: var(--foreground);
+}
+.ds-dialog::backdrop {
+  background: #102f3473;
+}
+@container (max-width:740px) {
+  .ds-bench {
+    grid-template-columns: 1fr;
+  }
+  .ds-shelf {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .ds-option {
+    flex-direction: row;
+  }
+  .ds-controls {
+    gap: 8px;
+  }
+}
+@container (max-width:430px) {
+  .ds-option {
+    flex-direction: column;
+  }
+  .ds-salt {
+    gap: 4px;
+    font-size: 13px;
+  }
+  .ds-salt b {
+    max-width: 2em;
+  }
+  .ds-object {
+    font-size: 13px;
+  }
+  .ds-tank {
+    padding: 4px;
+  }
+  .ds-buddy svg:first-child {
+    max-width: 34px;
+  }
+}
+@container (max-width: 430px) {
+  .ds-object svg:not(.absolute) {
+    width: 29px;
+    height: 29px;
+  }
+  .ds-object {
+    padding-block: 2px;
+  }
+  .ds-buddy {
+    font-size: 14px;
+    padding-block: 4px;
+  }
+  .ds-controls {
+    gap: 6px;
+  }
+  .ds-option svg {
+    width: 23px;
+    height: 28px;
+  }
+  .ds-book {
+    padding: 7px 9px;
+  }
+  .ds-salt button {
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ds-rise {
+    animation: ds-rise 0.95s ease-out;
+  }
+  .ds-drop {
+    animation: ds-drop 1s ease-in-out;
+  }
+  .ds-wave {
+    position: absolute;
+    left: 50%;
+    top: 34px;
+    width: 42px;
+    height: 10px;
+    border-radius: 100%;
+    border: 2px solid #389cd6;
+    opacity: 0;
+    animation: ds-wave 0.7s 0.18s ease-out;
+  }
+  @keyframes ds-rise {
+    0% {
+      top: -48px;
+    }
+    48% {
+      transform: translateY(26px);
+    }
+    79% {
+      transform: translateY(-4px);
+    }
+    100% {
+      transform: translateY(0);
+    }
+  }
+  @keyframes ds-drop {
+    from {
+      top: -48px;
+    }
+  }
+  @keyframes ds-wave {
+    from {
+      opacity: 1;
+      transform: translateX(-50%) scale(0.45);
+    }
+    to {
+      opacity: 0;
+      transform: translateX(-50%) scale(3);
+    }
+  }
+}
+
+.ds-lab .ds-book,
+.ds-lab .ds-modes :is(label, button),
+.ds-lab summary,
+.ds-lab input[type='range'] {
+  min-height: 44px;
+}
+.ds-lab summary {
+  padding-block: 0.65rem;
+  font-size: 0.9375rem;
+}
+.ds-lab .ds-modes {
+  gap: 4px;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.ds-modes label {
+  display: inline-flex;
+  align-items: center;
+}
+.ds-lab .ds-on,
+.ds-lab .ds-tank[aria-pressed='true'] {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: #104f46;
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+.ds-lab .ds-run:disabled {
+  opacity: 1;
+}
+.ds-lab .ds-option {
+  min-width: 0;
+  min-height: 48px;
+}
+.ds-lab .ds-controls {
+  min-width: 0;
+}
+.ds-lab .ds-salt button {
+  min-width: 44px;
+}
+.ds-lab [data-testid='latest-experiment'] {
+  background: var(--primary-soft);
+  font-size: 1rem;
+  line-height: 1.65;
+}
+@container (max-width:430px) {
+  .ds-lab .ds-salt {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+  .ds-lab .ds-salt b {
+    grid-column: 1/-1;
+    max-width: none;
+    font-size: 0.94rem;
+  }
+  .ds-lab .ds-salt b::after {
+    content: '（从淡到浓）';
+    font-weight: 400;
+  }
+  .ds-lab .ds-salt span {
+    display: none;
+  }
+  .ds-lab .ds-salt button {
+    max-width: none;
+    font-size: 0.9375rem;
+  }
+  .ds-lab .ds-object {
+    min-height: 68px;
+  }
+  .ds-lab .ds-modes {
+    width: 100%;
+  }
+  .ds-lab .ds-modes :is(label, button) {
+    flex: 1;
+    justify-content: center;
+    padding-inline: 3px;
+  }
+}

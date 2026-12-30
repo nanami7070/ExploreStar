@@ -999,6 +999,7 @@ function runAction(
         observationId: `obs-${randomUUID()}`,
         guess: action.guess,
         observation: action.observation,
+        settings:action.settings,
         ...(typeof action.note === 'string' && action.note.trim()
           ? { note: action.note.trim() }
           : {}),

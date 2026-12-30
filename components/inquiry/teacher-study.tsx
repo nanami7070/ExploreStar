@@ -16,7 +16,7 @@ import {
   ShieldAlert,
   UserCheck,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { cn } from '@/lib/utils';
 import type { InquirySessionState, InquiryTask } from '@/lib/inquiry/domain/types';
@@ -26,6 +26,13 @@ import { ExploreShell } from './exp-shell';
 import { ExpButton, ExpPill, Loading, PHASE_META } from './exp-ui';
 import { ReportView } from './report-view';
 import { readTeacherToken, teacherHeaders } from './teacher-token';
+
+import { STATUS_LABEL } from './labels';
+const reviewLabels: Record<string, string> = {
+  approved: '审核通过',
+  pending: '待审核',
+  needs_revision: '需修改',
+};
 
 interface StudyDetail {
   studyId: string;
@@ -56,7 +63,6 @@ export function TeacherStudy({ studyId }: { studyId: string }) {
   const [comment, setComment] = useState('');
   const [publishLevel, setPublishLevel] = useState(false);
   const [section, setSection] = useState<Section>('records');
-  const recordsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setToken(readTeacherToken());
@@ -148,13 +154,6 @@ export function TeacherStudy({ studyId }: { studyId: string }) {
     }
   };
 
-  const jumpTo = (target: Section) => {
-    setSection(target);
-    if (target === 'records') {
-      recordsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  };
-
   if (!token) {
     return (
       <ExploreShell variant="teacher">
@@ -199,13 +198,18 @@ export function TeacherStudy({ studyId }: { studyId: string }) {
               <div className="min-w-0">
                 <h1 className="text-xl font-bold">{detail.task.name}</h1>
                 <p className="mt-1 text-[0.8125rem] text-muted-foreground">
-                  匿名学习者 {detail.learnerKey} · 状态 {detail.status}
+                  匿名学习者 {detail.learnerKey} · 状态{' '}
+                  {STATUS_LABEL[detail.status] ?? detail.status}
                   {detail.report
-                    ? ` · 报告 r${detail.report.revision}（${detail.report.status}）`
+                    ? ` · 报告 r${detail.report.revision}（${reviewLabels[detail.report.status] ?? detail.report.status}）`
                     : ' · 暂无报告'}
                 </p>
               </div>
-              <ExpButton size="sm" onClick={generate} disabled={busy || detail.status !== 'completed'}>
+              <ExpButton
+                size="sm"
+                onClick={generate}
+                disabled={busy || detail.status !== 'completed'}
+              >
                 {busy ? '请稍候…' : detail.report ? '重新生成报告' : '生成学习报告'}
               </ExpButton>
             </header>
@@ -221,9 +225,10 @@ export function TeacherStudy({ studyId }: { studyId: string }) {
                 <button
                   key={tab.key}
                   type="button"
-                  onClick={() => jumpTo(tab.key)}
+                  aria-pressed={section === tab.key}
+                  onClick={() => setSection(tab.key)}
                   className={cn(
-                    'flex min-h-10 items-center gap-2 rounded-xl border-2 px-3.5 text-[0.8125rem] font-semibold transition-colors',
+                    'flex min-h-11 flex-1 items-center justify-center gap-1 rounded-xl border-2 px-1 sm:flex-none sm:px-4 text-[0.8125rem] font-semibold transition-colors',
                     section === tab.key
                       ? 'border-primary bg-[var(--primary-soft)] text-primary'
                       : 'border-border bg-card text-muted-foreground hover:border-ring',
@@ -235,9 +240,9 @@ export function TeacherStudy({ studyId }: { studyId: string }) {
               ))}
             </nav>
 
-            <div ref={recordsRef} className="scroll-mt-24">
+            <div className="scroll-mt-24">
               {/* 原始记录 */}
-              <section className="mt-5">
+              <section hidden={section !== 'records'} className="mt-5">
                 <h2 className="flex items-center gap-2 text-lg font-bold">
                   <ScrollText className="h-5 w-5 text-primary" aria-hidden />
                   学生原始记录
@@ -256,7 +261,15 @@ export function TeacherStudy({ studyId }: { studyId: string }) {
                             <Icon className="h-4 w-4" style={{ color: meta.color }} aria-hidden />
                             {index + 1}. {phase.title}
                           </p>
-                          <ExpPill tone={progress?.status === 'completed' ? 'success' : progress?.status === 'invalidated' ? 'danger' : 'neutral'}>
+                          <ExpPill
+                            tone={
+                              progress?.status === 'completed'
+                                ? 'success'
+                                : progress?.status === 'invalidated'
+                                  ? 'danger'
+                                  : 'neutral'
+                            }
+                          >
                             {progress?.status ?? 'pending'}
                           </ExpPill>
                         </div>
@@ -276,7 +289,10 @@ export function TeacherStudy({ studyId }: { studyId: string }) {
                             实验 {collected.experiments.length} 次
                             {collected.experiments.length
                               ? `：${collected.experiments
-                                  .map((experiment) => `${experiment.materialId}/${experiment.liquidId}→${experiment.result.observed}`)
+                                  .map(
+                                    (experiment) =>
+                                      `${experiment.materialId}/${experiment.liquidId}→${experiment.result.observed}`,
+                                  )
                                   .join('、')}`
                               : ''}
                           </p>
@@ -294,8 +310,11 @@ export function TeacherStudy({ studyId }: { studyId: string }) {
                     </p>
                     <p className="mt-2 text-[0.8125rem] text-muted-foreground">
                       求助次数：
-                      {detail.state.phases.reduce((total, phase) => total + phase.hint.log.length, 0)} ·
-                      导师对话：{detail.state.conversation.length} 条
+                      {detail.state.phases.reduce(
+                        (total, phase) => total + phase.hint.log.length,
+                        0,
+                      )}{' '}
+                      · 导师对话：{detail.state.conversation.length} 条
                     </p>
                     <ul className="mt-2 space-y-1 text-[0.75rem] text-muted-foreground">
                       {detail.state.phases.flatMap((phase, phaseIndex) =>
@@ -316,9 +335,13 @@ export function TeacherStudy({ studyId }: { studyId: string }) {
                     </p>
                     {detail.state.safetyFlags.length ? (
                       detail.state.safetyFlags.map((flag, index) => (
-                        <p key={`${flag.seq}-${index}`} className="mt-1 text-[0.8125rem] text-[#b07000] dark:text-[#f0c26a]">
+                        <p
+                          key={`${flag.seq}-${index}`}
+                          className="mt-1 text-[0.8125rem] text-[#b07000] dark:text-[#f0c26a]"
+                        >
                           <CircleAlert className="mr-1 inline h-3.5 w-3.5" aria-hidden />
-                          {flag.phaseId} · {flag.kind === 'unsafe' ? '危险请求' : '提示注入'}（seq {flag.seq}）
+                          {flag.phaseId} · {flag.kind === 'unsafe' ? '危险请求' : '提示注入'}（seq{' '}
+                          {flag.seq}）
                         </p>
                       ))
                     ) : (
@@ -329,7 +352,7 @@ export function TeacherStudy({ studyId }: { studyId: string }) {
               </section>
 
               {/* 导师对话 */}
-              <section className="mt-8">
+              <section hidden={section !== 'chat'} className="mt-5">
                 <h2 className="flex items-center gap-2 text-lg font-bold">
                   <GraduationCap className="h-5 w-5 text-[var(--exp-teal)]" aria-hidden />
                   导师对话记录（{detail.state.conversation.length} 条）
@@ -339,12 +362,17 @@ export function TeacherStudy({ studyId }: { studyId: string }) {
                     {detail.state.conversation.map((message) => (
                       <div
                         key={message.id}
-                        className={cn('flex gap-2', message.role === 'student' && 'flex-row-reverse')}
+                        className={cn(
+                          'flex gap-2',
+                          message.role === 'student' && 'flex-row-reverse',
+                        )}
                       >
                         <span
                           className={cn(
                             'mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full text-[0.6875rem] font-bold',
-                            message.role === 'student' ? 'bg-[var(--primary-soft)] text-primary' : 'bg-[var(--exp-teal-soft)] text-[var(--exp-teal)]',
+                            message.role === 'student'
+                              ? 'bg-[var(--primary-soft)] text-primary'
+                              : 'bg-[var(--exp-teal-soft)] text-[var(--exp-teal)]',
                           )}
                         >
                           {message.role === 'student' ? '生' : '导'}
@@ -368,7 +396,7 @@ export function TeacherStudy({ studyId }: { studyId: string }) {
               </section>
 
               {/* 学习报告 */}
-              <section className="mt-8">
+              <section hidden={section !== 'report'} className="mt-5">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="flex items-center gap-2 text-lg font-bold">
                     <FileText className="h-5 w-5 text-primary" aria-hidden />
@@ -386,7 +414,9 @@ export function TeacherStudy({ studyId }: { studyId: string }) {
                     {/* 审核操作 */}
                     <div className="exp-card mt-3 flex flex-wrap items-end gap-3 p-4">
                       <label className="space-y-1">
-                        <span className="block text-[0.75rem] font-semibold text-muted-foreground">审核人</span>
+                        <span className="block text-[0.75rem] font-semibold text-muted-foreground">
+                          审核人
+                        </span>
                         <input
                           className="h-10 w-32 rounded-xl border-[1.5px] border-input bg-card px-3 text-[0.8125rem]"
                           value={reviewer}
@@ -394,8 +424,10 @@ export function TeacherStudy({ studyId }: { studyId: string }) {
                           placeholder="你的姓名"
                         />
                       </label>
-                      <label className="min-w-52 flex-1 space-y-1">
-                        <span className="block text-[0.75rem] font-semibold text-muted-foreground">审核备注</span>
+                      <label className="min-w-0 basis-52 grow space-y-1">
+                        <span className="block text-[0.75rem] font-semibold text-muted-foreground">
+                          审核备注
+                        </span>
                         <input
                           className="h-10 w-full rounded-xl border-[1.5px] border-input bg-card px-3 text-[0.8125rem]"
                           value={comment}
@@ -418,24 +450,37 @@ export function TeacherStudy({ studyId }: { studyId: string }) {
                         <UserCheck className="h-4 w-4" aria-hidden />
                         审核通过
                       </ExpButton>
-                      <ExpButton size="sm" variant="outline" disabled={busy} onClick={() => void review('needs_revision')}>
+                      <ExpButton
+                        size="sm"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => void review('needs_revision')}
+                      >
                         需要修改
                       </ExpButton>
                       <span className="text-[0.75rem] text-muted-foreground">
-                        本报告由 AI 生成；审核结果会保留为新的报告版本。等级默认不向学生公开，需勾选上面的选项。
+                        本报告由 AI
+                        生成；审核结果会保留为新的报告版本。等级默认不向学生公开，需勾选上面的选项。
                       </span>
                     </div>
                     <div className="exp-card mt-4 p-4 sm:p-5">
-                      <ReportView document={detail.report.document} stale={detail.report.stale} variant="teacher" />
+                      <ReportView
+                        document={detail.report.document}
+                        stale={detail.report.stale}
+                        variant="teacher"
+                      />
                     </div>
                     {detail.versions.length > 1 ? (
                       <p className="mt-3 text-[0.75rem] text-muted-foreground">
-                        历史报告版本：{detail.versions.map((version) => `r${version.revision}`).join('、')}
+                        历史报告版本：
+                        {detail.versions.map((version) => `r${version.revision}`).join('、')}
                       </p>
                     ) : null}
                   </>
                 ) : (
-                  <p className="mt-3 text-[0.8125rem] text-muted-foreground">还没有生成学习报告。</p>
+                  <p className="mt-3 text-[0.8125rem] text-muted-foreground">
+                    还没有生成学习报告。
+                  </p>
                 )}
               </section>
             </div>

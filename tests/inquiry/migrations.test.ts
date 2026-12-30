@@ -78,6 +78,7 @@ describe('inquiry store migrations', () => {
         'inquiry_report_versions',
         'inquiry_reports',
         'inquiry_studies',
+        'inquiry_study_visibility',
         'inquiry_task_drafts',
         'inquiry_tasks',
       ]);
@@ -138,6 +139,7 @@ describe('inquiry store migrations', () => {
         { version: 6, name: 'task-generation' },
         { version: 7, name: 'task-generation-lifecycle' },
         { version: 8, name: 'evaluation-runs' },
+        { version: 9, name: 'study-home-visibility' },
       ]);
     } finally {
       await db.close();

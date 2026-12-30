@@ -64,15 +64,17 @@ export const taskDefinitionDraftSchema = z.object({
   }),
   objectives: z.array(z.string().min(2).max(120)).min(2).max(5),
   concepts: z.array(z.string().min(2).max(120)).max(4).default([]),
-  materials: z.array(materialSchema).min(1).max(6),
-  liquids: z.array(liquidSchema).max(3).default([]),
+  materials: z.array(materialSchema).min(1).max(8),
+  liquids: z.array(liquidSchema).max(5).default([]),
   safety: z.array(z.string().min(2).max(120)).min(1).max(5),
   suggestedTrials: z.number().int().min(1).max(10).default(3),
   /**
    * The model's claim about experiment capability. The compiler re-validates
    * it against the deterministic catalog — a claim alone grants nothing.
    */
-  experimentCapability: z.enum(['density-compare', 'observation']).default('observation'),
+  experimentCapability: z
+    .enum(['density-compare', 'observation', 'simulation'])
+    .default('observation'),
   phases: z.array(phaseSchema).length(6),
 });
 
@@ -82,6 +84,13 @@ export type TaskDefinitionDraft = z.infer<typeof taskDefinitionDraftSchema>;
 export function parseTaskDefinitionDraft(text: string): TaskDefinitionDraft | null {
   const parsed = parseJsonReply(text);
   if (parsed === null) return null;
-  const result = taskDefinitionDraftSchema.safeParse(parsed);
+  // Some completions nest the fields following the scene description inside context.
+  const nested = z
+    .object({ context: z.record(z.string(), z.unknown()) })
+    .passthrough()
+    .safeParse(parsed);
+  const result = taskDefinitionDraftSchema.safeParse(
+    nested.success ? { ...nested.data.context, ...nested.data } : parsed,
+  );
   return result.success ? result.data : null;
 }

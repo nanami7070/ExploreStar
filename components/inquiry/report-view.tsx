@@ -51,8 +51,8 @@ export function ReportView({
           {teacher ? (
             <>
               {' '}
-              · 报告版本 r{document.studyRevision} · 评价版本 {document.evaluationVersion} · 匿名学习者{' '}
-              {document.learnerKey}
+              · 报告版本 r{document.studyRevision} · 评价版本 {document.evaluationVersion} ·
+              匿名学习者 {document.learnerKey}
             </>
           ) : null}
         </p>
@@ -110,19 +110,25 @@ export function ReportView({
                           key={`${item.kind}-${index}`}
                           className={cn(
                             'flex items-start gap-2 text-[0.8125rem] leading-5',
-                            !item.active && 'text-muted-foreground line-through decoration-muted-foreground/40',
+                            !item.active &&
+                              'text-muted-foreground line-through decoration-muted-foreground/40',
                           )}
                         >
                           <span
                             className="mt-1 shrink-0 rounded-md px-1.5 py-0.5 text-[0.6875rem] font-semibold"
-                            style={{ background: `color-mix(in srgb, ${meta.color} 13%, transparent)`, color: meta.color }}
+                            style={{
+                              background: `color-mix(in srgb, ${meta.color} 13%, transparent)`,
+                              color: meta.color,
+                            }}
                           >
                             {timelineKindLabel(item.kind)}
                           </span>
                           <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">
                             {item.summary}
                           </span>
-                          {!item.active ? <span className="shrink-0 text-[0.6875rem]">历史</span> : null}
+                          {!item.active ? (
+                            <span className="shrink-0 text-[0.6875rem]">历史</span>
+                          ) : null}
                         </li>
                       ))}
                       {!teacher && events.length > 3 ? (
@@ -144,7 +150,12 @@ export function ReportView({
       {/* 问题与假设的修改对比 */}
       <section className="grid gap-3 lg:grid-cols-2">
         <div className="exp-card p-4">
-          <SectionHeading icon={PHASE_META.question.icon} color={PHASE_META.question.color} title="我的问题" compact />
+          <SectionHeading
+            icon={PHASE_META.question.icon}
+            color={PHASE_META.question.color}
+            title="我的问题"
+            compact
+          />
           <div className="mt-3 space-y-2 text-[0.875rem] leading-6">
             <CompareLine label="最初" value={document.question.original ?? '—'} active={false} />
             <CompareLine label="现在" value={document.question.current ?? '—'} active />
@@ -160,11 +171,16 @@ export function ReportView({
           <ul className="mt-3 space-y-2">
             {document.hypotheses.submissions.length ? (
               document.hypotheses.submissions.map((hypothesis, index) => (
-                <li key={hypothesis.id} className="rounded-xl bg-muted/60 px-3 py-2 text-[0.875rem] leading-6">
+                <li
+                  key={hypothesis.id}
+                  className="rounded-xl bg-muted/60 px-3 py-2 text-[0.875rem] leading-6"
+                >
                   <span className="text-[0.75rem] font-semibold text-muted-foreground">
                     第 {index + 1} 稿{hypothesis.active ? '（现在的想法）' : '（当时的想法）'}：
                   </span>
-                  <span className={cn(!hypothesis.active && 'text-muted-foreground')}>{hypothesis.text}</span>
+                  <span className={cn(!hypothesis.active && 'text-muted-foreground')}>
+                    {hypothesis.text}
+                  </span>
                   {hypothesis.reason ? (
                     <span className="block text-[0.8125rem] text-muted-foreground">
                       理由：{hypothesis.reason}
@@ -181,7 +197,11 @@ export function ReportView({
 
       {/* 实验与预测对比 */}
       <section>
-        <SectionHeading icon={PHASE_META.evidence.icon} color={PHASE_META.evidence.color} title="实验与预测对比" />
+        <SectionHeading
+          icon={PHASE_META.evidence.icon}
+          color={PHASE_META.evidence.color}
+          title="实验与预测对比"
+        />
         <div className="mt-3 space-y-2.5">
           {document.experiments.active.map((row) => (
             <ExperimentCompareCard key={row.id} row={row} />
@@ -284,8 +304,16 @@ export function ReportView({
           <div className="exp-card p-4">
             <h3 className="text-[0.9375rem] font-bold">我改过自己的想法吗？</h3>
             <ul className="mt-2 space-y-1 text-[0.875rem] leading-6 text-muted-foreground">
-              <li>{document.revisions.hypothesisRevised ? '✓ 我修改过自己的猜想' : '· 我的猜想一直没变'}</li>
-              <li>{document.revisions.conclusionRevised ? '✓ 我修改过自己的结论' : '· 我的结论没有改动'}</li>
+              <li>
+                {document.revisions.hypothesisRevised
+                  ? '✓ 我修改过自己的猜想'
+                  : '· 我的猜想一直没变'}
+              </li>
+              <li>
+                {document.revisions.conclusionRevised
+                  ? '✓ 我修改过自己的结论'
+                  : '· 我的结论没有改动'}
+              </li>
               <li>
                 {document.revisions.mismatchCount
                   ? `✓ 有 ${document.revisions.mismatchCount} 次预测和观察不一样，我当作新发现继续探究`
@@ -356,7 +384,12 @@ function SectionHeading({
 
 function CompareLine({ label, value, active }: { label: string; value: string; active: boolean }) {
   return (
-    <p className={cn('rounded-xl px-3 py-2', active ? 'bg-[var(--primary-soft)] font-medium' : 'bg-muted/60 text-muted-foreground')}>
+    <p
+      className={cn(
+        'rounded-xl px-3 py-2',
+        active ? 'bg-[var(--primary-soft)] font-medium' : 'bg-muted/60 text-muted-foreground',
+      )}
+    >
       <span className="mr-1.5 text-[0.75rem] font-semibold">{label}</span>
       {value}
     </p>
@@ -371,7 +404,12 @@ function ExperimentCompareCard({
   muted?: boolean;
 }) {
   return (
-    <div className={cn('flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3', muted && 'opacity-60')}>
+    <div
+      className={cn(
+        'flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3',
+        muted && 'opacity-60',
+      )}
+    >
       <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-muted text-[0.8125rem] font-bold">
         {row.trialNo}
       </span>
@@ -380,7 +418,9 @@ function ExperimentCompareCard({
           {row.material} · {row.liquid}
         </span>
         {row.note ? (
-          <span className="block truncate text-[0.75rem] text-muted-foreground">备注：{row.note}</span>
+          <span className="block truncate text-[0.75rem] text-muted-foreground">
+            备注：{row.note}
+          </span>
         ) : null}
       </span>
       <span className="text-[0.8125rem]">
@@ -408,7 +448,9 @@ function ObservationCompareCard({
         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[var(--exp-teal-soft)] text-[0.8125rem] font-bold text-[var(--exp-teal)]">
           {row.trialNo}
         </span>
-        <ExpPill tone="neutral">真实观察</ExpPill>
+        <ExpPill tone="neutral">
+          {row.aiGenerated ? 'AI 模拟 · 待核对' : row.simulated ? '模拟实验' : '真实观察'}
+        </ExpPill>
         {row.recordedAt ? (
           <span className="text-[0.75rem] text-muted-foreground">
             {new Date(row.recordedAt).toLocaleString('zh-CN')}
@@ -432,7 +474,13 @@ function ObservationCompareCard({
   );
 }
 
-function DimensionCard({ dimension, teacher }: { dimension: DimensionEvaluation; teacher: boolean }) {
+function DimensionCard({
+  dimension,
+  teacher,
+}: {
+  dimension: DimensionEvaluation;
+  teacher: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const rubric = rubricFor(dimension.dimension);
   const descriptor =
@@ -473,7 +521,10 @@ function DimensionCard({ dimension, teacher }: { dimension: DimensionEvaluation;
       {level !== null ? (
         <div className="exp-level-track mt-3" role="img" aria-label={`评价等级 ${level} / 4`}>
           {[1, 2, 3, 4].map((segment) => (
-            <span key={segment} className={cn('exp-level-seg', segment <= level && 'exp-level-seg-on')} />
+            <span
+              key={segment}
+              className={cn('exp-level-seg', segment <= level && 'exp-level-seg-on')}
+            />
           ))}
         </div>
       ) : null}
@@ -495,7 +546,10 @@ function DimensionCard({ dimension, teacher }: { dimension: DimensionEvaluation;
         onClick={() => setOpen((previous) => !previous)}
         aria-expanded={open}
       >
-        <ChevronDown className={cn('h-4 w-4 transition-transform', open && 'rotate-180')} aria-hidden />
+        <ChevronDown
+          className={cn('h-4 w-4 transition-transform', open && 'rotate-180')}
+          aria-hidden
+        />
         为什么这样评价（{dimension.basis.length + dimension.evidenceRefs.length} 条依据）
       </button>
       {open ? (

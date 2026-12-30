@@ -62,13 +62,7 @@ interface TaskSummary {
   review: TaskReview | null;
 }
 
-const STATUS_LABEL: Record<string, string> = {
-  created: '刚创建',
-  running: '进行中',
-  waiting_for_student: '等待学生',
-  completed: '已完成',
-  failed: '异常',
-};
+import { STATUS_LABEL } from './labels';
 
 export function TeacherConsole() {
   const [token, setToken] = useState('');
@@ -180,7 +174,8 @@ export function TeacherConsole() {
     const list = studies ?? [];
     return {
       total: list.length,
-      running: list.filter((s) => s.status === 'running' || s.status === 'waiting_for_student').length,
+      running: list.filter((s) => s.status === 'running' || s.status === 'waiting_for_student')
+        .length,
       completed: list.filter((s) => s.status === 'completed').length,
       pendingReports: list.filter((s) => s.reportRevision && s.reportStatus === 'pending').length,
       pendingTasks: (tasks ?? []).filter((t) => !t.published).length,
@@ -192,10 +187,13 @@ export function TeacherConsole() {
     const needle = query.trim().toLowerCase();
     return list.filter((study) => {
       if (taskFilter !== 'all' && study.taskKey !== taskFilter) return false;
-      if (statusFilter !== 'all' && study.status !== statusFilter) return false;
+      if (statusFilter === 'pending-report') {
+        if (!study.reportRevision || study.reportStatus !== 'pending') return false;
+      } else if (statusFilter !== 'all' && study.status !== statusFilter) return false;
       if (needle) {
         const haystack = [
           study.learnerKey,
+          study.taskName,
           study.classroomName ?? '',
           study.studentNumber !== undefined ? String(study.studentNumber).padStart(2, '0') : '',
         ]
@@ -220,12 +218,17 @@ export function TeacherConsole() {
               <div>
                 <h1 className="text-lg font-bold">教师工作台</h1>
                 <p className="text-[0.8125rem] text-muted-foreground">
-                  需要服务端配置的访问口令（INQUIRY_TEACHER_TOKEN）
+                  管理班级、查看探究记录和审核学习报告。
                 </p>
               </div>
             </div>
-            <div className="mt-5 flex gap-2">
+            <div className="mt-5 grid gap-3">
+              <label className="font-semibold" htmlFor="teacher-pass">
+                教师口令
+              </label>
               <input
+                id="teacher-pass"
+                autoComplete="current-password"
                 type="password"
                 className="exp-input"
                 value={tokenDraft}
@@ -240,7 +243,7 @@ export function TeacherConsole() {
               </ExpButton>
             </div>
             <p className="mt-3 text-[0.75rem] text-muted-foreground">
-              学生端无法访问这里的数据。
+              在公共电脑上使用后，请退出教师工作台。
             </p>
           </div>
         </main>
@@ -249,7 +252,7 @@ export function TeacherConsole() {
   }
 
   const selectCls =
-    'h-10 rounded-xl border-[1.5px] border-input bg-card px-3 text-[0.8125rem] font-medium text-foreground';
+    'h-11 min-w-0 max-w-full rounded-xl border-[1.5px] border-input bg-card px-3 text-[0.8125rem] font-medium text-foreground';
 
   return (
     <ExploreShell variant="teacher" wide>
@@ -258,7 +261,7 @@ export function TeacherConsole() {
           <div>
             <h1 className="text-xl font-bold sm:text-2xl">教师工作台</h1>
             <p className="text-[0.8125rem] text-muted-foreground">
-              查看学生探究记录、审核学习报告与探究任务（发布任务需要三项审核全部通过）
+              管理班级，查看探究进度，审核报告与任务。
             </p>
           </div>
           <ExpButton
@@ -281,12 +284,22 @@ export function TeacherConsole() {
         ) : null}
 
         {/* 统计卡 */}
-        <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <div className="exp-stats mt-5 grid grid-cols-2 gap-3 lg:grid-cols-5">
           <StatCard icon={Users} label="学生探究记录" value={stats.total} />
           <StatCard icon={LoaderCircle} label="进行中" value={stats.running} tone="info" />
           <StatCard icon={CircleCheck} label="已完成" value={stats.completed} tone="success" />
-          <StatCard icon={GraduationCap} label="待审核报告" value={stats.pendingReports} tone="warn" />
-          <StatCard icon={BookOpenCheck} label="待审核/未发布任务" value={stats.pendingTasks} tone="warn" />
+          <StatCard
+            icon={GraduationCap}
+            label="待审核报告"
+            value={stats.pendingReports}
+            tone="warn"
+          />
+          <StatCard
+            icon={BookOpenCheck}
+            label="未发布任务"
+            value={stats.pendingTasks}
+            tone="warn"
+          />
         </div>
 
         {loading ? (
@@ -306,15 +319,18 @@ export function TeacherConsole() {
         <section className="mt-7">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-bold">学生探究记录</h2>
-            <div className="flex flex-wrap gap-2">
+            <div className="exp-filters flex max-w-full flex-wrap gap-2">
               <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden
+                />
                 <input
-                  className={cn(selectCls, 'pl-9')}
+                  className={cn(selectCls, 'w-full pl-9')}
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
-                  placeholder="搜索学习者标识"
-                  aria-label="搜索学习者标识"
+                  placeholder="搜索班级、编号或任务"
+                  aria-label="搜索班级、编号或任务"
                 />
               </div>
               <select
@@ -337,6 +353,7 @@ export function TeacherConsole() {
                 aria-label="按状态筛选"
               >
                 <option value="all">全部状态</option>
+                <option value="pending-report">待审核报告</option>
                 <option value="running">进行中</option>
                 <option value="waiting_for_student">等待学生</option>
                 <option value="completed">已完成</option>
@@ -345,9 +362,33 @@ export function TeacherConsole() {
             </div>
           </div>
 
+          {studies && (
+            <div className="mt-2 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+              <span role="status">
+                显示 {filteredStudies.length} / {studies.length} 条记录
+              </span>
+              {(query || statusFilter !== 'all' || taskFilter !== 'all') && (
+                <ExpButton
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setQuery('');
+                    setStatusFilter('all');
+                    setTaskFilter('all');
+                  }}
+                >
+                  清除搜索和筛选
+                </ExpButton>
+              )}
+            </div>
+          )}
           {studies && studies.length === 0 ? (
             <div className="exp-card mt-3">
-              <EmptyState icon={Users} title="还没有学生探究记录" hint="学生开始探究后，记录会出现在这里。" />
+              <EmptyState
+                icon={Users}
+                title="还没有学生探究记录"
+                hint="学生开始探究后，记录会出现在这里。"
+              />
             </div>
           ) : null}
 
@@ -356,7 +397,10 @@ export function TeacherConsole() {
               {filteredStudies.map((study, index) => (
                 <li
                   key={study.id}
-                  className={cn('flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3', index > 0 && 'border-t border-border')}
+                  className={cn(
+                    'exp-study-row flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3',
+                    index > 0 && 'border-t border-border',
+                  )}
                 >
                   <div className="min-w-0 flex-1">
                     <Link
@@ -375,7 +419,10 @@ export function TeacherConsole() {
                     </p>
                   </div>
                   <StudyStatusPill status={study.status} />
-                  <ReportStatusPill reportStatus={study.reportStatus} hasReport={Boolean(study.reportRevision)} />
+                  <ReportStatusPill
+                    reportStatus={study.reportStatus}
+                    hasReport={Boolean(study.reportRevision)}
+                  />
                   <Link
                     href={`/teacher/study/${study.id}`}
                     className="inline-flex items-center gap-1 text-[0.8125rem] font-medium text-muted-foreground hover:text-primary"
@@ -401,7 +448,7 @@ export function TeacherConsole() {
               <ShieldCheck className="h-4 w-4" aria-hidden />
               审核人
               <input
-                className="h-10 rounded-xl border-[1.5px] border-input bg-card px-3 text-[0.8125rem]"
+                className="h-11 min-w-0 max-w-full rounded-xl border-[1.5px] border-input bg-card px-3 text-[0.8125rem]"
                 value={reviewer}
                 onChange={(event) => setReviewer(event.target.value)}
                 placeholder="你的姓名"
@@ -438,7 +485,8 @@ function StatCard({
   value: number;
   tone?: 'success' | 'info' | 'warn';
 }) {
-  const color = tone === 'info' ? 'var(--exp-sky)' : tone === 'warn' ? 'var(--exp-sun)' : 'var(--primary)';
+  const color =
+    tone === 'info' ? 'var(--exp-sky)' : tone === 'warn' ? 'var(--exp-sun)' : 'var(--primary)';
   return (
     <div className="exp-card flex items-center gap-3 p-4">
       <span
@@ -449,7 +497,7 @@ function StatCard({
       </span>
       <div className="min-w-0">
         <p className="text-2xl font-bold leading-none">{value}</p>
-        <p className="mt-1 truncate text-[0.75rem] text-muted-foreground">{label}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{label}</p>
       </div>
     </div>
   );
@@ -478,7 +526,12 @@ function TaskReviewCard({
   onSave,
 }: {
   task: TaskSummary;
-  onSave: (science: ReviewStatus, safety: ReviewStatus, age: ReviewStatus, publish: boolean) => void;
+  onSave: (
+    science: ReviewStatus,
+    safety: ReviewStatus,
+    age: ReviewStatus,
+    publish: boolean,
+  ) => void;
 }) {
   const [science, setScience] = useState<ReviewStatus>(task.review?.science.status ?? 'pending');
   const [safety, setSafety] = useState<ReviewStatus>(task.review?.safety.status ?? 'pending');
@@ -539,7 +592,11 @@ function ReviewSelect({
   onChange: (value: ReviewStatus) => void;
 }) {
   const tone =
-    value === 'approved' ? 'text-[var(--primary)]' : value === 'rejected' ? 'text-[var(--destructive)]' : 'text-[var(--exp-sun)]';
+    value === 'approved'
+      ? 'text-[var(--primary)]'
+      : value === 'rejected'
+        ? 'text-[var(--destructive)]'
+        : 'text-[var(--exp-sun)]';
   return (
     <label className="space-y-1">
       <span className="block text-[0.75rem] font-semibold text-muted-foreground">{label}</span>

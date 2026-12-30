@@ -14,7 +14,7 @@ test.describe('science inquiry flow', () => {
     page,
   }) => {
     await page.goto('/inquiry');
-    await expect(page.getByRole('heading', { name: '小学科学探究' })).toBeVisible();
+    await expect(page.getByLabel('今天，你想探究什么？')).toBeVisible();
 
     // 2. Choose the task.
     await page.getByRole('link', { name: /影响物体在水中沉浮的因素/ }).click();
@@ -60,7 +60,7 @@ test.describe('science inquiry flow', () => {
 
     // 8–9. Predict, run the simulation, and save the trial.
     await page.getByRole('radio', { name: '浮起来' }).check();
-    await page.getByRole('button', { name: '完成并记录这次实验' }).click();
+    await page.getByRole('button', { name: '开始实验' }).click();
     const latest = page.getByTestId('latest-experiment');
     await expect(latest).toBeVisible();
     await expect(latest).toContainText('木块');

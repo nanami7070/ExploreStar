@@ -63,7 +63,7 @@ export function PhaseSidebar({
           const status = progress?.status ?? 'pending';
           const meta = PHASE_META[phase.id];
           const Icon = meta.icon;
-          const isCurrent = index === currentIndex;
+          const isCurrent = index === currentIndex && status !== 'completed';
           const canOpen = openable(index, status);
           return (
             <li key={phase.id}>
@@ -77,8 +77,9 @@ export function PhaseSidebar({
                   isCurrent
                     ? 'exp-phase-active border-transparent bg-card shadow-[var(--exp-shadow)]'
                     : 'border-transparent hover:bg-card/70',
-                  status === 'pending' && !isCurrent && 'opacity-60',
-                  status === 'invalidated' && 'border-[color-mix(in_srgb,var(--destructive)_35%,transparent)]',
+
+                  status === 'invalidated' &&
+                    'border-[color-mix(in_srgb,var(--destructive)_35%,transparent)]',
                   canOpen && 'cursor-pointer',
                   !canOpen && 'cursor-default',
                 )}
@@ -153,33 +154,30 @@ export function PhaseHistoryDrawer({
   const phase = task.phases.find((candidate) => candidate.id === phaseId);
   const collected = state.collected[phaseId];
   const meta = PHASE_META[phaseId];
-  const panelRef = useRef<HTMLDivElement>(null);
-
+  const dialogRef = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [onClose]);
+    const dialog = dialogRef.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, [phaseId]);
 
   if (!phase) return null;
 
   const submissions = collected?.submissions ?? [];
   const effectiveId = effectiveSubmission(collected)?.id;
   const experiments = collected?.experiments ?? [];
-  const hintCount = state.phases[task.phases.findIndex((p) => p.id === phaseId)]?.hint.log.length ?? 0;
+  const hintCount =
+    state.phases[task.phases.findIndex((p) => p.id === phaseId)]?.hint.log.length ?? 0;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/25 backdrop-blur-[2px]"
+    <dialog
+      ref={dialogRef}
+      onCancel={onClose}
+      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-transparent p-0 text-foreground backdrop:bg-black/25 open:flex open:justify-end"
       onClick={onClose}
-      role="dialog"
-      aria-modal="true"
       aria-label={`${phase.title}的历史记录`}
     >
       <div
-        ref={panelRef}
         className="flex h-full w-full max-w-md flex-col overflow-hidden bg-background shadow-2xl"
         onClick={(event) => event.stopPropagation()}
       >
@@ -187,19 +185,24 @@ export function PhaseHistoryDrawer({
           <div className="flex items-center gap-3">
             <span
               className="grid h-10 w-10 place-items-center rounded-xl"
-              style={{ background: `color-mix(in srgb, ${meta.color} 14%, transparent)`, color: meta.color }}
+              style={{
+                background: `color-mix(in srgb, ${meta.color} 14%, transparent)`,
+                color: meta.color,
+              }}
             >
               <History className="h-5 w-5" aria-hidden />
             </span>
             <div>
               <h2 className="text-lg font-bold">「{phase.title}」记录</h2>
-              <p className="text-[0.8125rem] text-muted-foreground">这里只能查看，不会改变你的探究。</p>
+              <p className="text-[0.8125rem] text-muted-foreground">
+                这里只能查看，不会改变你的探究。
+              </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="grid h-10 w-10 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted"
+            className="grid h-11 w-11 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted"
             aria-label="关闭"
           >
             <X className="h-5 w-5" aria-hidden />
@@ -233,9 +236,14 @@ export function PhaseHistoryDrawer({
                   <li key={experiment.id} className="flex items-center gap-2 text-[0.875rem]">
                     <span className="font-semibold">第 {experiment.trialNo} 次</span>
                     <MaterialGlyph materialId={experiment.materialId} size={26} />
-                    <span>{task.materials.find((m) => m.id === experiment.materialId)?.name ?? experiment.materialId}</span>
+                    <span>
+                      {task.materials.find((m) => m.id === experiment.materialId)?.name ??
+                        experiment.materialId}
+                    </span>
                     <span className="text-muted-foreground">
-                      · {task.liquids.find((l) => l.id === experiment.liquidId)?.name ?? experiment.liquidId}
+                      ·{' '}
+                      {task.liquids.find((l) => l.id === experiment.liquidId)?.name ??
+                        experiment.liquidId}
                     </span>
                   </li>
                 ))}
@@ -271,7 +279,7 @@ export function PhaseHistoryDrawer({
           </ExpButton>
         </footer>
       </div>
-    </div>
+    </dialog>
   );
 }
 
@@ -300,17 +308,32 @@ function SubmissionBody({
           <span className="text-muted-foreground">选择的材料：</span>
           <span className="mt-1 flex flex-wrap gap-1.5">
             {(content.materialIds ?? []).map((id) => (
-              <span key={id} className="inline-flex items-center gap-1 rounded-lg bg-muted px-2 py-1 text-[0.8125rem]">
+              <span
+                key={id}
+                className="inline-flex items-center gap-1 rounded-lg bg-muted px-2 py-1 text-[0.8125rem]"
+              >
                 <MaterialGlyph materialId={id} size={20} />
                 {task.materials.find((m) => m.id === id)?.name ?? id}
               </span>
             ))}
           </span>
         </p>
-        <p><span className="text-muted-foreground">要改变的条件：</span>{content.changedCondition || '—'}</p>
-        <p><span className="text-muted-foreground">保持不变的条件：</span>{content.keptConditions || '—'}</p>
-        <p><span className="text-muted-foreground">要观察什么：</span>{content.observedTarget || '—'}</p>
-        <p><span className="text-muted-foreground">安全确认：</span>{content.safetyConfirmed ? '已确认' : '未确认'}</p>
+        <p>
+          <span className="text-muted-foreground">要改变的条件：</span>
+          {content.changedCondition || '—'}
+        </p>
+        <p>
+          <span className="text-muted-foreground">保持不变的条件：</span>
+          {content.keptConditions || '—'}
+        </p>
+        <p>
+          <span className="text-muted-foreground">要观察什么：</span>
+          {content.observedTarget || '—'}
+        </p>
+        <p>
+          <span className="text-muted-foreground">安全确认：</span>
+          {content.safetyConfirmed ? '已确认' : '未确认'}
+        </p>
       </div>
     );
   }

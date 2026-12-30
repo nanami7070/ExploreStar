@@ -61,16 +61,21 @@ const HARD_CHECKS: Record<string, Check> = {
   'submission.non-empty': (ctx) => ({
     id: 'submission.non-empty',
     passed: Boolean(ctx.submission && submissionHasContent(ctx.submission.content)),
-    detail: ctx.submission && submissionHasContent(ctx.submission.content)
-      ? '已提交内容'
-      : '还没有提交内容',
+    detail:
+      ctx.submission && submissionHasContent(ctx.submission.content)
+        ? '已提交内容'
+        : '还没有提交内容',
   }),
 
   'question.text-valid': (ctx) => {
     const text = textOf(ctx);
     if (!text) return { id: 'question.text-valid', passed: false, detail: '请先写下你的问题' };
     if (text.length > 200)
-      return { id: 'question.text-valid', passed: false, detail: '问题太长了，请精简到 200 字以内' };
+      return {
+        id: 'question.text-valid',
+        passed: false,
+        detail: '问题太长了，请精简到 200 字以内',
+      };
     return { id: 'question.text-valid', passed: true, detail: '问题已提交' };
   },
 
@@ -174,7 +179,11 @@ const SOFT_CHECKS: Record<string, Check> = {
     const relevant = containsTopicKeyword(ctx.task, text);
     return relevant
       ? { id: 'question.relevance', passed: true, detail: '问题与沉浮主题相关' }
-      : { id: 'question.relevance', passed: false, detail: '问题似乎与本主题关系不大，可以再想一想' };
+      : {
+          id: 'question.relevance',
+          passed: false,
+          detail: '问题似乎与本主题关系不大，可以再想一想',
+        };
   },
 
   'hypothesis.reason': (ctx) => {
@@ -190,7 +199,11 @@ const SOFT_CHECKS: Record<string, Check> = {
     const relevant = containsTopicKeyword(ctx.task, text);
     return relevant
       ? { id: 'hypothesis.relevance', passed: true, detail: '假设围绕沉浮主题' }
-      : { id: 'hypothesis.relevance', passed: false, detail: '假设再贴近一点“沉下去还是浮起来”会更好' };
+      : {
+          id: 'hypothesis.relevance',
+          passed: false,
+          detail: '假设再贴近一点“沉下去还是浮起来”会更好',
+        };
   },
 
   'design.variables': (ctx) => {
@@ -211,9 +224,7 @@ const SOFT_CHECKS: Record<string, Check> = {
     return {
       id: 'design.single-variable',
       passed: Boolean(changed),
-      detail: changed
-        ? '每次实验先只改变一个条件，会更公平'
-        : '先确定唯一要改变的条件，再开始实验',
+      detail: changed ? '每次实验先只改变一个条件，会更公平' : '先确定唯一要改变的条件，再开始实验',
     };
   },
 
@@ -237,22 +248,31 @@ const SOFT_CHECKS: Record<string, Check> = {
     if (!ctx.task.liquids.length) {
       return { id: 'evidence.control', passed: true, detail: '这个探究不需要比较液体' };
     }
-    const liquids = new Set(activeExperiments(ctx.collected).map((experiment) => experiment.liquidId));
-    const target = Math.min(2, ctx.task.liquids.length);
+    if (ctx.task.liquids.length === 1)
+      return { id: 'evidence.control', passed: true, detail: '只有一种液体' };
+    const conditions = new Map<string, string>();
+    for (const trial of activeExperiments(ctx.collected)) {
+      const key = JSON.stringify([trial.source, trial.materialId]);
+      const previous = conditions.get(key);
+      if (previous && previous !== trial.liquidId) {
+        return { id: 'evidence.control', passed: true, detail: '用同一种物体比较了不同液体条件' };
+      }
+      conditions.set(key, trial.liquidId);
+    }
     return {
       id: 'evidence.control',
-      passed: liquids.size >= target,
-      detail:
-        liquids.size >= target
-          ? '比较了不同液体的情况'
-          : '可以试试换一种液体（例如清水和盐水）再比较一次',
+      passed: false,
+      detail: '想比较液体吗？保持物体不变，只换液体再试一次。',
     };
   },
 
   'analysis.evidence-link': (ctx) => {
     const text = textOf(ctx);
     const mentionsMaterial = ctx.task.materials.some((material) => text.includes(material.name));
-    const mentionsLiquid = ctx.task.liquids.some((liquid) => text.includes(liquid.name));
+    const mentionsLiquid = ctx.task.liquids.some(
+      (liquid) =>
+        text.includes(liquid.name) || (liquid.id.startsWith('salt-') && text.includes('盐水')),
+    );
     const mentionsNumber = NUMBER_MARKER.test(text);
     const passed = text.length > 0 && (mentionsMaterial || mentionsLiquid || mentionsNumber);
     return {
@@ -279,11 +299,7 @@ const SOFT_CHECKS: Record<string, Check> = {
 
 const IMPLEMENTED_CHECK_IDS = new Set([...Object.keys(HARD_CHECKS), ...Object.keys(SOFT_CHECKS)]);
 
-function runCheck(
-  registry: Record<string, Check>,
-  id: string,
-  ctx: GateContext,
-): CheckResult {
+function runCheck(registry: Record<string, Check>, id: string, ctx: GateContext): CheckResult {
   const check = registry[id];
   if (!check) throw new Error(`inquiry gate: unknown check id ${JSON.stringify(id)}`);
   return check(ctx);

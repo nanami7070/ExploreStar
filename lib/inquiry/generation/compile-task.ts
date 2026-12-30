@@ -86,9 +86,7 @@ const HINT_TEXT_LIMIT = 300;
 function hintTemplatesFor(phaseId: PhaseId, guidance: string): PhaseHintTemplates {
   const text = guidance.trim().slice(0, HINT_TEXT_LIMIT);
   const fallback = FALLBACK_HINTS[phaseId];
-  const triple: HintTriple = text
-    ? [text, fallback[1], fallback[2]]
-    : fallback;
+  const triple: HintTriple = text ? [text, fallback[1], fallback[2]] : fallback;
   return { default: triple };
 }
 
@@ -107,6 +105,9 @@ function experimentConfigFor(draft: TaskDefinitionDraft): PhaseConfig['experimen
     materialIds.every((id) => MATERIAL_CATALOG_IDS.includes(id)) &&
     liquidIds.every((id) => LIQUID_CATALOG_IDS.includes(id));
   if (!covered) return undefined;
+  if (liquidIds.includes('water') && liquidIds.includes('salt-water')) {
+    for (const id of LIQUID_CATALOG_IDS) if (!liquidIds.includes(id)) liquidIds.push(id);
+  }
   return { model: 'density-compare', materialIds, liquidIds };
 }
 
@@ -164,12 +165,7 @@ export function compileTask(draft: TaskDefinitionDraft): InquiryTask {
   }
 
   const experiment = experimentConfigFor(draft);
-  const liquids = experiment
-    ? draft.liquids.map((liquid) => {
-        const known = catalogLiquid(liquid.id);
-        return known ? { ...known } : { id: liquid.id, name: liquid.name, density: 1.0 };
-      })
-    : [];
+  const liquids = experiment ? experiment.liquidIds.map((id) => ({ ...catalogLiquid(id)! })) : [];
 
   const phases: PhaseConfig[] = PHASE_IDS.map((phaseId) => {
     const source = byId.get(phaseId)!;

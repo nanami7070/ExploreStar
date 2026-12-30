@@ -8,6 +8,7 @@
  */
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, GraduationCap, Lightbulb } from 'lucide-react';
+import { QuestionIdeas, questionHint } from './question-ideas';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { InquiryTask } from '@/lib/inquiry/domain/types';
@@ -43,6 +44,7 @@ function newCommandId(): string {
 export function NewInquiryFlow() {
   const router = useRouter();
   const [stage, setStage] = useState<Stage>('asking');
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const [question, setQuestion] = useState('');
   const [understanding, setUnderstanding] = useState<UnderstandResult | null>(null);
   const [clarifications, setClarifications] = useState<string[]>([]);
@@ -63,23 +65,31 @@ export function NewInquiryFlow() {
   const startedRef = useRef(false);
   const resumeRef = useRef(false);
 
-  const showGenerationResult = useCallback((body: {
-    draftId?: string;
-    version?: number;
-    definition?: InquiryTask;
-    originalQuestion?: string;
-    refinedQuestion?: string;
-  }) => {
-    if (!body.definition || !body.draftId) return false;
-    setDraftId(body.draftId);
-    setVersion(body.version ?? 1);
-    setDefinition(body.definition);
-    if (body.originalQuestion) setQuestion(body.originalQuestion);
-    if (body.refinedQuestion) setRefinedQuestion(body.refinedQuestion);
-    setGeneration({ status: 'ready', errorCode: null, draftId: body.draftId, reconnecting: false });
-    setStage('preview');
-    return true;
-  }, []);
+  const showGenerationResult = useCallback(
+    (body: {
+      draftId?: string;
+      version?: number;
+      definition?: InquiryTask;
+      originalQuestion?: string;
+      refinedQuestion?: string;
+    }) => {
+      if (!body.definition || !body.draftId) return false;
+      setDraftId(body.draftId);
+      setVersion(body.version ?? 1);
+      setDefinition(body.definition);
+      if (body.originalQuestion) setQuestion(body.originalQuestion);
+      if (body.refinedQuestion) setRefinedQuestion(body.refinedQuestion);
+      setGeneration({
+        status: 'ready',
+        errorCode: null,
+        draftId: body.draftId,
+        reconnecting: false,
+      });
+      setStage('preview');
+      return true;
+    },
+    [],
+  );
 
   const generate = useCallback(
     async (
@@ -358,14 +368,11 @@ export function NewInquiryFlow() {
     setBusy(true);
     setError(null);
     try {
-      const response = await fetch(
-        `/api/inquiry/generate/${encodeURIComponent(draftId)}/confirm`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ commandId: newCommandId() }),
-        },
-      );
+      const response = await fetch(`/api/inquiry/generate/${encodeURIComponent(draftId)}/confirm`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ commandId: newCommandId() }),
+      });
       const body = (await response.json().catch(() => ({}))) as {
         studyId?: string;
         error?: string;
@@ -487,11 +494,13 @@ export function NewInquiryFlow() {
                 <div>
                   <h1 className="text-xl font-bold">今天，你想探究什么？</h1>
                   <p className="text-[0.8125rem] text-muted-foreground">
-                    写下你的问题，导师会先理解它，再帮你设计探究方案。
+                    写下你想弄明白的事，AI 导师会帮你设计实验。
                   </p>
                 </div>
               </div>
               <textarea
+                ref={inputRef}
+                aria-describedby="question-hint"
                 className="exp-textarea mt-4 text-[1.0625rem] leading-8"
                 style={{ minHeight: 96 }}
                 value={question}
@@ -501,8 +510,8 @@ export function NewInquiryFlow() {
                 placeholder="例如：为什么有些东西能浮在水面上？"
                 aria-label="你想探究的问题"
               />
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[0.75rem] text-muted-foreground">
+              <div className="exp-question-actions mt-3">
+                <span id="question-hint" role="status" className="text-sm text-muted-foreground">
                   {busy ? (
                     <span className="inline-flex items-center gap-1.5 text-primary">
                       <span className="exp-typing-dot" />
@@ -511,7 +520,7 @@ export function NewInquiryFlow() {
                       导师正在理解你的问题…
                     </span>
                   ) : (
-                    '写得越具体，导师越容易帮你设计探究'
+                    questionHint(question, QUESTION_LIMIT)
                   )}
                 </span>
                 <ExpButton
@@ -520,9 +529,17 @@ export function NewInquiryFlow() {
                   size="lg"
                 >
                   <GraduationCap className="h-5 w-5" aria-hidden />
-                  {clarifications.length ? '重新开始理解' : '让导师理解我的问题'}
+                  {clarifications.length ? '重新提问' : '向导师提问'}
                 </ExpButton>
               </div>
+              {!busy && !clarifications.length && (
+                <QuestionIdeas
+                  onPick={(idea) => {
+                    setQuestion(idea);
+                    inputRef.current?.focus();
+                  }}
+                />
+              )}
             </div>
 
             {/* 追问对话 */}

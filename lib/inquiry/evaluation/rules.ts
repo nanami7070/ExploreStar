@@ -18,11 +18,7 @@ import {
   type SubmissionRecord,
 } from '@/lib/inquiry/domain/types';
 
-import type {
-  EvidenceItem,
-  EvidenceRef,
-  RuleDimensionResult,
-} from './types';
+import type { EvidenceItem, EvidenceRef, RuleDimensionResult } from './types';
 
 const QUOTE_LIMIT = 300;
 
@@ -81,7 +77,8 @@ export function submissionQuote(submission: SubmissionRecord): string {
   const parts: string[] = [];
   if (content.text?.trim()) parts.push(content.text.trim());
   if (content.reason?.trim()) parts.push(`理由：${content.reason.trim()}`);
-  if (content.changedCondition?.trim()) parts.push(`改变的条件：${content.changedCondition.trim()}`);
+  if (content.changedCondition?.trim())
+    parts.push(`改变的条件：${content.changedCondition.trim()}`);
   if (content.keptConditions?.trim()) parts.push(`保持不变：${content.keptConditions.trim()}`);
   if (content.observedTarget?.trim()) parts.push(`观察目标：${content.observedTarget.trim()}`);
   if (content.materialIds?.length) parts.push(`材料：${content.materialIds.join('、')}`);
@@ -112,9 +109,7 @@ export function activeObservations(state: InquirySessionState): ObservationRecor
 }
 
 export function observationQuote(observation: ObservationRecord): string {
-  const note = observation.note?.trim()
-    ? `；备注：${truncate(observation.note.trim(), 80)}`
-    : '';
+  const note = observation.note?.trim() ? `；备注：${truncate(observation.note.trim(), 80)}` : '';
   return `第 ${observation.trialNo} 次观察：猜测「${truncate(
     observation.guess,
     60,
@@ -137,11 +132,7 @@ function isSoftPassed(
   return evaluation ? evaluation.verdict.passed : null;
 }
 
-function softDetail(
-  state: InquirySessionState,
-  phaseId: PhaseId,
-  checkId: string,
-): string | null {
+function softDetail(state: InquirySessionState, phaseId: PhaseId, checkId: string): string | null {
   const progress = progressOf(state, phaseId);
   const evaluation = state.collected[phaseId].evaluations.find(
     (candidate) =>
@@ -317,17 +308,28 @@ function evaluateQuestion(state: InquirySessionState): RuleDimensionResult {
     findings.push('问题形式适合动手探究。');
     cap = 3;
   } else if (formPassed === false) {
-    suggestions.push(softDetail(state, 'question', 'question.form') ?? '试着把“是不是”的问题改成“为什么/怎样”。');
+    suggestions.push(
+      softDetail(state, 'question', 'question.form') ?? '试着把“是不是”的问题改成“为什么/怎样”。',
+    );
   }
   if (relevancePassed === false) {
-    suggestions.push(softDetail(state, 'question', 'question.relevance') ?? '问题可以和沉浮主题更贴近一点。');
+    suggestions.push(
+      softDetail(state, 'question', 'question.relevance') ?? '问题可以和沉浮主题更贴近一点。',
+    );
   }
   if (hasRevisionActivity(state, 'question')) {
     findings.push('学生对问题做过修改，体现了主动改进。');
     cap = 4;
   }
   const refs: EvidenceRef[] = [refOf(submission, 'question')];
-  return { dimension: 'question', sufficient: true, cap, findings, suggestions, evidenceRefs: refs };
+  return {
+    dimension: 'question',
+    sufficient: true,
+    cap,
+    findings,
+    suggestions,
+    evidenceRefs: refs,
+  };
 }
 
 function evaluateHypothesis(state: InquirySessionState): RuleDimensionResult {
@@ -386,10 +388,10 @@ function evaluateDesign(state: InquirySessionState): RuleDimensionResult {
   const content = submission.content;
   const complete = Boolean(
     content.materialIds?.length &&
-      content.changedCondition?.trim() &&
-      content.keptConditions?.trim() &&
-      content.observedTarget?.trim() &&
-      content.safetyConfirmed,
+    content.changedCondition?.trim() &&
+    content.keptConditions?.trim() &&
+    content.observedTarget?.trim() &&
+    content.safetyConfirmed,
   );
   let cap: 1 | 2 | 3 | 4 = complete ? 3 : 2;
   const findings = [
@@ -492,14 +494,21 @@ function evaluateEvidence(
  * so a correct guess is never rewarded; the ceiling rises with comparison
  * (more than one observation) and repeated verification.
  */
-function evaluateObservationEvidence(
-  observations: ObservationRecord[],
-): RuleDimensionResult {
-  const findings = [`已完成 ${observations.length} 次真实观察记录。`];
+function evaluateObservationEvidence(observations: ObservationRecord[]): RuleDimensionResult {
+  const simulated = observations.filter((o) => o.simulation).length;
+  const findings = [
+    simulated
+      ? `已记录 ${simulated} 次模拟和 ${observations.length - simulated} 次真实观察。`
+      : `已完成 ${observations.length} 次真实观察记录。`,
+  ];
   const suggestions: string[] = [];
   let cap: 1 | 2 | 3 | 4 = 2;
   if (observations.length >= 2) {
-    findings.push('对不同情况做了多次观察，能进行比较。');
+    findings.push(
+      simulated
+        ? '已有多条记录，请对照条件，区分重复验证和改变条件。'
+        : '对不同情况做了多次观察，能进行比较。',
+    );
     cap = 3;
   } else {
     suggestions.push('可以在不同条件或不同时间再观察一次，让证据更充分。');
@@ -578,7 +587,14 @@ function evaluateAnalysis(
       quote: observationQuote(observation),
     });
   }
-  return { dimension: 'analysis', sufficient: true, cap, findings, suggestions, evidenceRefs: refs };
+  return {
+    dimension: 'analysis',
+    sufficient: true,
+    cap,
+    findings,
+    suggestions,
+    evidenceRefs: refs,
+  };
 }
 
 function evaluateReflection(
@@ -644,5 +660,12 @@ function evaluateReflection(
       quote: observationQuote(observation),
     });
   }
-  return { dimension: 'reflection', sufficient: true, cap, findings, suggestions, evidenceRefs: refs };
+  return {
+    dimension: 'reflection',
+    sufficient: true,
+    cap,
+    findings,
+    suggestions,
+    evidenceRefs: refs,
+  };
 }

@@ -300,6 +300,14 @@ CREATE INDEX inquiry_evaluation_runs_snapshot_idx
 CREATE INDEX inquiry_evaluation_runs_owner_idx
   ON inquiry_evaluation_runs(owner_id, created_at DESC);`,
     },
+    {
+      version: 9,
+      name: 'study-home-visibility',
+      up: `CREATE TABLE inquiry_study_visibility (
+        study_id TEXT PRIMARY KEY REFERENCES inquiry_studies(id) ON DELETE CASCADE,
+        removed BOOLEAN NOT NULL
+      );`,
+    },
   ],
 };
 

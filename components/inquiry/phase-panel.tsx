@@ -7,7 +7,7 @@
  * 提交/继续/求助/沿用上次提交四种动作与后端约束一致。
  */
 import { CircleCheck, Lightbulb, MessageCircleQuestion, RotateCcw } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { cn } from '@/lib/utils';
 import { buildGateContext, runHardChecks } from '@/lib/inquiry/domain/gates';
@@ -21,9 +21,11 @@ import {
 import { hintTemplateFor } from '@/lib/inquiry/prompts/tutor';
 import type { InquiryStudyAction } from '@/lib/inquiry/actions';
 
+import { OpenLab } from './open-lab';
+import { DynamicLab } from './dynamic-lab';
 import { ExperimentLab } from './experiment-lab';
 import { RealObservationLab } from './real-observation-lab';
-import { ExpButton, Note, PHASE_META, PhaseIconBadge } from './exp-ui';
+import { ExpButton, Note, PhaseIconBadge } from './exp-ui';
 
 /** 句子开头芯片（点击插入输入框，帮助低年级学生组织语言） */
 const SENTENCE_STARTERS: Record<string, string[]> = {
@@ -101,25 +103,47 @@ export function PhasePanel({
       ? materialIds.length > 0 || Boolean(changedCondition.trim()) || safetyConfirmed
       : text.trim().length > 0);
 
+  const saved = effective?.content;
+  const edited =
+    saved &&
+    (phase.id === 'experiment-design'
+      ? changedCondition !== (saved.changedCondition ?? '') ||
+        keptConditions !== (saved.keptConditions ?? '') ||
+        observedTarget !== (saved.observedTarget ?? '') ||
+        safetyConfirmed !== !!saved.safetyConfirmed ||
+        materialIds.join(',') !== (saved.materialIds ?? []).join(',')
+      : text !== (saved.text ?? '') ||
+        (phase.id === 'hypothesis' && reason !== (saved.reason ?? '')));
+  const unsaved = (edited || (phase.id === 'evidence' && !saved && !!text.trim())) && canSubmit;
   const toggleMaterial = (id: string) => {
     setMaterialIds((previous) =>
       previous.includes(id) ? previous.filter((item) => item !== id) : [...previous, id],
     );
   };
 
-  const meta = PHASE_META[phase.id];
+  const answerRef = useRef<HTMLTextAreaElement>(null);
+  const lab =
+    phase.id === 'evidence' && !!(phase.experiment || task.generatedLab || task.simulation);
   const starters = SENTENCE_STARTERS[phase.id] ?? [];
   const isTextPhase =
-    phase.id === 'question' || phase.id === 'hypothesis' || phase.id === 'analysis' || phase.id === 'reflection';
+    phase.id === 'question' ||
+    phase.id === 'hypothesis' ||
+    phase.id === 'analysis' ||
+    phase.id === 'reflection';
 
   return (
-    <section className="flex min-h-0 flex-col gap-4 rounded-3xl border border-border bg-card p-5 shadow-[var(--exp-shadow-sm)] sm:p-6">
+    <section
+      className={cn(
+        'flex min-h-0 flex-col rounded-3xl border border-border bg-card shadow-[var(--exp-shadow-sm)]',
+        lab ? 'gap-2 p-3' : 'gap-4 p-5 sm:p-6',
+      )}
+    >
       {/* 阶段头部 */}
-      <header>
+      <header className={lab ? 'sr-only' : undefined}>
         <div className="flex items-center gap-3">
           <PhaseIconBadge phaseId={phase.id} size={46} />
           <div className="min-w-0">
-            <p className="text-[0.8125rem] font-semibold" style={{ color: meta.color }}>
+            <p className="text-sm font-semibold text-primary">
               第 {state.position.phaseIndex + 1} 步 · 共 6 步
             </p>
             <h2 data-testid="phase-title" className="text-xl font-bold leading-snug sm:text-2xl">
@@ -128,7 +152,7 @@ export function PhasePanel({
           </div>
         </div>
         <p className="mt-3 rounded-2xl bg-muted/70 px-4 py-3 text-[0.9375rem] leading-7">
-          <span className="font-semibold">这一步要做什么：</span>
+          <span className="font-semibold">目标 · </span>
           {phase.goal}
         </p>
         {phase.studentTasks.length > 0 ? (
@@ -153,14 +177,21 @@ export function PhasePanel({
         <div className="space-y-3">
           {starters.length > 0 ? (
             <div className="flex flex-wrap gap-2">
-              <span className="self-center text-[0.8125rem] text-muted-foreground">不会开头？试试：</span>
+              <span className="self-center text-[0.8125rem] text-muted-foreground">
+                不会开头？试试：
+              </span>
               {starters.map((starter) => (
                 <button
                   key={starter}
                   type="button"
                   className="exp-prompt-chip"
                   disabled={busy}
-                  onClick={() => setText((previous) => (previous ? `${previous}${starter}` : starter))}
+                  onClick={() => {
+                    setText((previous) =>
+                      (previous + starter).slice(0, phase.id === 'question' ? 200 : 1000),
+                    );
+                    answerRef.current?.focus();
+                  }}
                 >
                   {starter}
                 </button>
@@ -168,6 +199,8 @@ export function PhasePanel({
             </div>
           ) : null}
           <textarea
+            ref={answerRef}
+            aria-label={phase.title + '，写下你的想法'}
             className="exp-textarea"
             style={{ minHeight: 132 }}
             value={text}
@@ -207,7 +240,11 @@ export function PhasePanel({
       {phase.id === 'experiment-design' ? (
         <div className="space-y-5">
           <div>
-            <p className="exp-field-label">① 选择要用的材料（可以多选）</p>
+            <p className="exp-field-label">
+              {task.generatedLab || task.simulation
+                ? '① 选一选实验会用到的物品（模拟时不用准备实物）'
+                : '① 选择要用的材料（可以多选）'}
+            </p>
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
               {task.materials.map((material) => (
                 <label
@@ -304,12 +341,33 @@ export function PhasePanel({
       {/* 收集证据 */}
       {phase.id === 'evidence' ? (
         <div className="space-y-3">
-          {phase.experiment ? (
+          {task.generatedLab ? (
+            <OpenLab
+              lab={task.generatedLab}
+              task={task}
+              state={state}
+              disabled={busy}
+              onAct={onAct}
+            />
+          ) : task.simulation ? (
+            <DynamicLab
+              task={task}
+              state={state}
+              disabled={busy}
+              onAct={onAct}
+              sim={task.simulation}
+            />
+          ) : phase.experiment ? (
             <ExperimentLab task={task} state={state} disabled={busy} onAct={onAct} />
           ) : (
             <RealObservationLab task={task} state={state} disabled={busy} onAct={onAct} />
           )}
-          <div>
+          <details open={lab ? undefined : true}>
+            <summary
+              className={lab ? 'cursor-pointer text-sm font-semibold text-primary' : 'hidden'}
+            >
+              我还发现了……（选填）
+            </summary>
             <label className="exp-field-label" htmlFor="evidence-note">
               补充说明（可不填）
             </label>
@@ -321,14 +379,14 @@ export function PhasePanel({
               onChange={(event) => setText(event.target.value)}
               maxLength={500}
               disabled={busy}
-              placeholder="例如：我发现同一种材料换一种液体，结果不一样……"
+              placeholder="我观察到……"
             />
-          </div>
+          </details>
         </div>
       ) : null}
 
       {/* 软性建议（不阻断） */}
-      {softSuggestions.length ? (
+      {!lab && softSuggestions.length ? (
         <Note tone="info" icon={CircleCheck} title="小建议（不影响继续探究）">
           <ul className="mt-1 list-inside list-disc space-y-1 text-[0.875rem]">
             {softSuggestions.slice(-3).map((evaluation) => (
@@ -345,16 +403,23 @@ export function PhasePanel({
         </Note>
       ) : null}
 
-      {/* 完成这一步还差什么（硬校验） */}
-      {failingHard.length ? (
+      {/* 下一步怎么做什么（硬校验） */}
+      {lab && failingHard.length ? (
+        <p className="text-sm text-muted-foreground">
+          {failingHard.map((r) => r.detail).join(' ')}
+        </p>
+      ) : failingHard.length ? (
         <div className="rounded-2xl border border-border bg-muted/50 px-4 py-3">
           <p className="flex items-center gap-2 text-[0.875rem] font-bold">
             <MessageCircleQuestion className="h-4 w-4 text-primary" aria-hidden />
-            完成这一步还差
+            下一步怎么做
           </p>
           <ul className="mt-1.5 space-y-1">
             {failingHard.map((result) => (
-              <li key={result.id} className="flex items-start gap-2 text-[0.875rem] text-muted-foreground">
+              <li
+                key={result.id}
+                className="flex items-start gap-2 text-[0.875rem] text-muted-foreground"
+              >
                 <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-muted-foreground" />
                 {result.detail}
               </li>
@@ -363,11 +428,16 @@ export function PhasePanel({
         </div>
       ) : null}
 
+      {unsaved && (
+        <p role="status" className="text-sm font-semibold text-primary">
+          还有改动没保存，请先点“提交这一步”。
+        </p>
+      )}
       {/* 操作区 */}
-      <div className="mt-auto flex flex-wrap items-center gap-2.5 border-t border-border pt-4">
+      <div className="exp-phase-actions mt-auto flex flex-wrap items-center gap-2.5 border-t border-border pt-4">
         {phase.id !== 'evidence' || text.trim() ? (
           <ExpButton
-            variant="secondary"
+            variant={unsaved || failingHard.length ? 'primary' : 'secondary'}
             size="sm"
             disabled={!canSubmit}
             onClick={() => onAct({ action: 'submit', content: buildContent() })}
@@ -377,11 +447,11 @@ export function PhasePanel({
         ) : null}
         <ExpButton
           size="sm"
-          disabled={busy || failingHard.length > 0}
+          disabled={busy || unsaved || failingHard.length > 0}
           onClick={() => onAct({ action: 'next' })}
           className="px-5"
         >
-          完成本阶段，继续下一步
+          {phase.id === 'reflection' ? '完成探究，查看报告' : '完成本阶段，继续下一步'}
         </ExpButton>
         <ExpButton
           variant="outline"

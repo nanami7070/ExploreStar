@@ -65,7 +65,9 @@ export function TaskPreview({
             <p className="mt-0.5 text-[0.9375rem] leading-6">{originalQuestion}</p>
           </div>
           <div className="rounded-xl bg-[var(--primary-soft)] px-3.5 py-2.5">
-            <p className="text-[0.75rem] font-semibold text-primary">导师帮你整理成可以探究的问题</p>
+            <p className="text-[0.75rem] font-semibold text-primary">
+              导师帮你整理成可以探究的问题
+            </p>
             <p className="mt-0.5 text-[0.9375rem] font-semibold leading-6">{refinedQuestion}</p>
           </div>
         </div>
@@ -162,7 +164,21 @@ export function TaskPreview({
       </section>
 
       {/* 实验方式(如实说明能力边界) */}
-      {hasSimulation ? (
+      {definition.generatedLab ? (
+        <Note tone="success" icon={FlaskConical} title="实验方式：AI 互动模拟或真实观察">
+          <p>
+            {definition.generatedLab.title} · 可以改变
+            {definition.generatedLab.controls.map((c) => c.name).join('、')}。
+            先猜一猜，再试一试。模拟可能有误，请和老师一起核对。
+          </p>
+        </Note>
+      ) : definition.simulation ? (
+        <Note tone="success" icon={FlaskConical} title="实验方式：互动模拟或真实观察">
+          <p>
+            可以在屏幕上调条件、猜结果、看变化。模拟是简化的科学模型。也可以在大人陪同下做真实观察，分开记录。
+          </p>
+        </Note>
+      ) : hasSimulation ? (
         <Note tone="success" icon={FlaskConical} title="实验方式：模拟水箱实验">
           <p className="text-[0.875rem]">
             这个任务可以在模拟水箱里动手做：先猜一猜，再把物体放进水里看结果。模拟结果是系统按科学规律算出来的。
@@ -192,7 +208,10 @@ export function TaskPreview({
       <section className="exp-card p-5">
         {showFeedback ? (
           <div className="mb-4 rounded-2xl bg-muted/60 p-3.5">
-            <label htmlFor="plan-feedback" className="flex items-center gap-1.5 text-[0.875rem] font-semibold">
+            <label
+              htmlFor="plan-feedback"
+              className="flex items-center gap-1.5 text-[0.875rem] font-semibold"
+            >
               <MessageCircleQuestion className="h-4 w-4 text-primary" aria-hidden />
               想怎么改这个方案？告诉导师，他会重新设计一版。
             </label>
@@ -215,7 +234,12 @@ export function TaskPreview({
                 <Sparkles className="h-4 w-4" aria-hidden />
                 按我的想法重新生成
               </ExpButton>
-              <ExpButton size="sm" variant="ghost" onClick={() => setShowFeedback(false)} disabled={busy}>
+              <ExpButton
+                size="sm"
+                variant="ghost"
+                onClick={() => setShowFeedback(false)}
+                disabled={busy}
+              >
                 取消
               </ExpButton>
             </div>
@@ -245,4 +269,3 @@ export function TaskPreview({
     </article>
   );
 }
-
